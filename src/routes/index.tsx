@@ -1,5 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Bike, Car, Sparkles, Droplets, ShieldCheck, Clock, CalendarCheck, Search } from "lucide-react";
+import { SiteHeader } from "@/components/site-header";
 import logo from "@/assets/garage075-logo.png.asset.json";
 
 export const Route = createFileRoute("/")({
@@ -7,6 +8,10 @@ export const Route = createFileRoute("/")({
     meta: [
       { title: "GARAGE075 — Estética Automotiva para Motos e Carros" },
       { name: "description", content: "Lavagem, polimento, vitrificação e higienização. Agende online na GARAGE075." },
+      { property: "og:title", content: "GARAGE075 — Estética Automotiva" },
+      { property: "og:description", content: "Agende online sua estética automotiva para motos e carros." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: Index,
@@ -22,16 +27,7 @@ const services = [
 function Index() {
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-20 border-b border-border bg-background/80 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-          <img src={logo.url} alt="GARAGE075" className="h-12 w-12 rounded-md object-cover" />
-          <nav className="flex items-center gap-2">
-            <a href="#servicos" className="hidden px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground sm:block">Serviços</a>
-            <a href="#acompanhe" className="hidden px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground sm:block">Acompanhe</a>
-            <a href="#agendar" className="rounded-md bg-brand px-4 py-2 text-sm font-semibold text-primary-foreground shadow-glow transition-transform hover:scale-105">Agendar</a>
-          </nav>
-        </div>
-      </header>
+      <SiteHeader />
 
       <section className="relative overflow-hidden">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,var(--primary)_0%,transparent_60%)] opacity-20" />
@@ -45,12 +41,12 @@ function Index() {
               Cuidado premium para motos e carros. Agende online em poucos passos e acompanhe o serviço em tempo real.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <a href="#agendar" className="inline-flex items-center gap-2 rounded-md bg-brand px-6 py-3 font-semibold text-primary-foreground shadow-glow transition-transform hover:scale-105">
+              <Link to="/agendar" className="inline-flex items-center gap-2 rounded-md bg-brand px-6 py-3 font-semibold text-primary-foreground shadow-glow transition-transform hover:scale-105">
                 <CalendarCheck className="h-5 w-5" /> Agendar agora
-              </a>
-              <a href="#acompanhe" className="inline-flex items-center gap-2 rounded-md border border-border px-6 py-3 font-semibold transition-colors hover:border-primary hover:text-primary">
+              </Link>
+              <Link to="/acompanhe" className="inline-flex items-center gap-2 rounded-md border border-border px-6 py-3 font-semibold transition-colors hover:border-primary hover:text-primary">
                 <Search className="h-5 w-5" /> Acompanhe seu veículo
-              </a>
+              </Link>
             </div>
           </div>
           <div className="flex justify-center animate-in fade-in zoom-in-95 duration-1000">
@@ -86,11 +82,12 @@ function Index() {
       <section id="agendar" className="mx-auto max-w-6xl px-4 pb-20">
         <div className="rounded-2xl bg-brand p-10 text-center text-primary-foreground shadow-glow">
           <h2 className="text-3xl font-black">Pronto para agendar?</h2>
-          <p className="mt-2 opacity-90">O agendamento online está chegando em breve.</p>
+          <p className="mt-2 opacity-90">Escolha serviços, data e horário em poucos passos.</p>
+          <Link to="/agendar" className="mt-6 inline-block rounded-md bg-background px-6 py-3 font-semibold text-foreground transition-transform hover:scale-105">Agendar agora</Link>
         </div>
       </section>
 
-      <footer id="acompanhe" className="border-t border-border py-8 text-center text-sm text-muted-foreground">
+      <footer className="border-t border-border py-8 text-center text-sm text-muted-foreground">
         © {new Date().getFullYear()} GARAGE075 — Estética duas rodas
       </footer>
     </div>

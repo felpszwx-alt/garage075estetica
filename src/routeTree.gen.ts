@@ -10,33 +10,53 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AcompanheRouteImport } from './routes/acompanhe'
+import { Route as AgendarRouteImport } from './routes/agendar'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AcompanheRoute = AcompanheRouteImport.update({
+  id: '/acompanhe',
+  path: '/acompanhe',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AgendarRoute = AgendarRouteImport.update({
+  id: '/agendar',
+  path: '/agendar',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/acompanhe': typeof AcompanheRoute
+  '/agendar': typeof AgendarRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/acompanhe': typeof AcompanheRoute
+  '/agendar': typeof AgendarRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/acompanhe': typeof AcompanheRoute
+  '/agendar': typeof AgendarRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/acompanhe' | '/agendar'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/acompanhe' | '/agendar'
+  id: '__root__' | '/' | '/acompanhe' | '/agendar'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AcompanheRoute: typeof AcompanheRoute
+  AgendarRoute: typeof AgendarRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +68,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/acompanhe': {
+      id: '/acompanhe'
+      path: '/acompanhe'
+      fullPath: '/acompanhe'
+      preLoaderRoute: typeof AcompanheRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/agendar': {
+      id: '/agendar'
+      path: '/agendar'
+      fullPath: '/agendar'
+      preLoaderRoute: typeof AgendarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AcompanheRoute: AcompanheRoute,
+  AgendarRoute: AgendarRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

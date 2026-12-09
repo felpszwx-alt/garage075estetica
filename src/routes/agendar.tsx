@@ -1,0 +1,237 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useMemo, useState } from "react";
+import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
+import { Bike, Car, Check, ChevronLeft, ChevronRight, Clock, Loader2 } from "lucide-react";
+import { SiteHeader } from "@/components/site-header";
+import { Calendar } from "@/components/ui/calendar";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { getPublicCatalog, getSlots, createBooking } from "@/lib/booking.functions";
+import { brl } from "@/lib/slots";
+
+const catalogQuery = queryOptions({ queryKey: ["catalog"], queryFn: () => getPublicCatalog() });
+
+export const Route = createFileRoute("/agendar")({
+  head: () => ({
+    meta: [
+      { title: "Agendar — GARAGE075" },
+      { name: "description", content: "Agende online sua estética automotiva na GARAGE075." },
+      { property: "og:title", content: "Agendar — GARAGE075" },
+      { property: "og:description", content: "Escolha serviços, data e horário em poucos passos." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  loader: ({ context }) => context.queryClient.ensureQueryData(catalogQuery),
+  errorComponent: () => <div className="p-10 text-center">Não foi possível carregar. Tente novamente.</div>,
+  notFoundComponent: () => <div className="p-10 text-center">Página não encontrada.</div>,
+  component: Agendar,
+});
+
+const STEPS = ["Você e o veículo", "Serviços", "Adicionais", "Data e horário", "Observações", "Revisão"];
+
+function Agendar() {
+  const { data: cat } = useSuspenseQuery(catalogQuery);
+  const [step, setStep] = useState(0);
+  const [f, setF] = useState({ customer_name: "", phone: "", email: "", vehicle_type: "car" as "car" | "moto", brand: "", model: "", year: "", color: "", plate: "", notes: "" });
+  const [selected, setSelected] = useState<string[]>([]);
+  const [date, setDate] = useState<Date>();
+  const [time, setTime] = useState<string>();
+  const [err, setErr] = useState<string>();
+  const [sending, setSending] = useState(false);
+  const [done, setDone] = useState<string>();
+  const book = useServerFn(createBooking);
+  const slotsFn = useServerFn(getSlots);
+
+  const avail = cat.services.filter((s) => s.vehicle_type === "both" || s.vehicle_type === f.vehicle_type);
+  const main = avail.filter((s) => !s.is_addon);
+  const addons = avail.filter((s) => s.is_addon);
+  const chosen = avail.filter((s) => selected.includes(s.id));
+  const duration = chosen.reduce((a, s) => a + s.duration_min, 0);
+  const total = chosen.reduce((a, s) => a + s.price, 0);
+  const dateStr = date ? format(date, "yyyy-MM-dd") : "";
+  const closedDays = useMemo(() => new Set(cat.hours.filter((h) => !h.is_open).map((h) => h.weekday)), [cat.hours]);
+
+  const slots = useQuery({
+    queryKey: ["slots", dateStr, duration],
+    queryFn: () => slotsFn({ data: { date: dateStr, durationMin: duration } }),
+    enabled: !!dateStr && duration > 0,
+  });
+
+  const set = (k: keyof typeof f, v: string) => setF((p) => ({ ...p, [k]: v }));
+  const toggle = (id: string) => { setSelected((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id])); setTime(undefined); };
+  const grouped = main.reduce<Record<string, typeof main>>((acc, s) => { (acc[s.category] ??= []).push(s); return acc; }, {});
+
+  const canNext = [
+    f.customer_name.trim().length >= 2 && f.phone.replace(/\D/g, "").length >= 10 && f.brand && f.model,
+    chosen.some((s) => !s.is_addon),
+    true,
+    !!date && !!time,
+    true,
+    true,
+  ][step];
+
+  async function confirm() {
+    if (!date || !time) return;
+    setSending(true); setErr(undefined);
+    const r = await book({ data: { ...f, date: dateStr, time, service_ids: selected } }).catch(() => ({ ok: false as const, error: "Erro de conexão" }));
+    setSending(false);
+    if (r.ok) setDone(r.code);
+    else { setErr(r.error); if (/indispon|passado/i.test(r.error)) { setTime(undefined); setStep(3); slots.refetch(); } }
+  }
+
+  if (done) {
+    return (
+      <div className="min-h-screen bg-background"><SiteHeader />
+        <div className="mx-auto max-w-lg px-4 py-16 text-center">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-brand shadow-glow"><Check className="h-8 w-8 text-primary-foreground" /></div>
+          <h1 className="mt-6 text-3xl font-black">Agendamento confirmado!</h1>
+          <p className="mt-2 text-muted-foreground">Guarde seu código de acompanhamento:</p>
+          <p className="mt-4 rounded-xl border border-primary bg-card py-4 font-mono text-3xl font-bold tracking-widest text-primary">{done}</p>
+          <div className="mt-6 space-y-1 text-sm text-muted-foreground">
+            <p>{date && format(date, "EEEE, dd 'de' MMMM", { locale: ptBR })} às {time}</p>
+            <p>{f.brand} {f.model} — {brl(total)}</p>
+          </div>
+          <Link to="/acompanhe" search={{ code: done }} className="mt-8 inline-block rounded-md bg-brand px-6 py-3 font-semibold text-primary-foreground shadow-glow transition-transform hover:scale-105">Acompanhar serviço</Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background"><SiteHeader />
+      <div className="mx-auto max-w-3xl px-4 py-10">
+        <h1 className="text-3xl font-black"><span className="text-chrome">Agendamento online</span></h1>
+        <div className="mt-6 flex gap-1">{STEPS.map((s, i) => <div key={s} className={`h-1.5 flex-1 rounded-full ${i <= step ? "bg-brand" : "bg-muted"}`} />)}</div>
+        <p className="mt-2 text-sm text-muted-foreground">Etapa {step + 1} de {STEPS.length} — <span className="text-foreground">{STEPS[step]}</span></p>
+
+        <div className="mt-8 rounded-2xl border border-border bg-card p-6">
+          {step === 0 && (
+            <div className="space-y-5">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Nome completo" v={f.customer_name} on={(v) => set("customer_name", v)} />
+                <Field label="Telefone/WhatsApp" v={f.phone} on={(v) => set("phone", v)} placeholder="(75) 99999-9999" />
+                <Field label="E-mail (opcional)" v={f.email} on={(v) => set("email", v)} />
+              </div>
+              <div>
+                <Label>Tipo de veículo</Label>
+                <div className="mt-2 grid grid-cols-2 gap-3">
+                  {([["car", "Carro", Car], ["moto", "Moto", Bike]] as const).map(([k, l, I]) => (
+                    <button key={k} type="button" onClick={() => { set("vehicle_type", k); setSelected([]); setTime(undefined); }}
+                      className={`flex items-center justify-center gap-2 rounded-xl border p-4 font-semibold transition-all ${f.vehicle_type === k ? "border-primary bg-primary/10 text-primary shadow-glow" : "border-border hover:border-primary/50"}`}>
+                      <I className="h-6 w-6" /> {l}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Field label="Marca" v={f.brand} on={(v) => set("brand", v)} />
+                <Field label="Modelo" v={f.model} on={(v) => set("model", v)} />
+                <Field label="Ano" v={f.year} on={(v) => set("year", v)} />
+                <Field label="Cor" v={f.color} on={(v) => set("color", v)} />
+                <Field label="Placa" v={f.plate} on={(v) => set("plate", v.toUpperCase())} />
+              </div>
+            </div>
+          )}
+
+          {step === 1 && (
+            <div className="space-y-6">
+              {Object.entries(grouped).map(([c, list]) => (
+                <div key={c}>
+                  <h3 className="mb-3 text-sm font-semibold uppercase tracking-widest text-primary">{c}</h3>
+                  <div className="grid gap-3 sm:grid-cols-2">{list.map((s) => <ServiceCard key={s.id} s={s} on={selected.includes(s.id)} toggle={() => toggle(s.id)} />)}</div>
+                </div>
+              ))}
+              {main.length === 0 && <p className="text-muted-foreground">Nenhum serviço disponível para este veículo.</p>}
+            </div>
+          )}
+
+          {step === 2 && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {addons.map((s) => <ServiceCard key={s.id} s={s} on={selected.includes(s.id)} toggle={() => toggle(s.id)} />)}
+              {addons.length === 0 && <p className="text-muted-foreground">Sem adicionais para este veículo.</p>}
+            </div>
+          )}
+
+          {step === 3 && (
+            <div className="grid gap-6 md:grid-cols-[auto_1fr]">
+              <Calendar mode="single" selected={date} onSelect={(d) => { setDate(d); setTime(undefined); }} locale={ptBR}
+                disabled={(d) => { const t = new Date(); t.setHours(0, 0, 0, 0); return d < t || closedDays.has(d.getDay()) || cat.blocked.includes(format(d, "yyyy-MM-dd")); }}
+                className="pointer-events-auto rounded-xl border border-border p-3" />
+              <div>
+                <p className="mb-3 flex items-center gap-2 text-sm text-muted-foreground"><Clock className="h-4 w-4" /> Duração total: <b className="text-foreground">{fmtDur(duration)}</b></p>
+                {!date && <p className="text-muted-foreground">Escolha uma data.</p>}
+                {slots.isFetching && <Loader2 className="h-5 w-5 animate-spin text-primary" />}
+                {date && slots.data && slots.data.slots.length === 0 && <p className="text-muted-foreground">Sem horários livres nesta data.</p>}
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                  {slots.data?.slots.map((t) => (
+                    <button key={t} type="button" onClick={() => setTime(t)} className={`rounded-md border py-2 text-sm font-semibold transition-all ${time === t ? "border-primary bg-brand text-primary-foreground" : "border-border hover:border-primary"}`}>{t}</button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {step === 4 && (
+            <div className="space-y-2">
+              <Label htmlFor="notes">Estado do veículo, pedidos especiais e observações</Label>
+              <Textarea id="notes" rows={6} maxLength={2000} value={f.notes} onChange={(e) => set("notes", e.target.value)} placeholder="Ex.: arranhão na lateral, banco manchado..." />
+            </div>
+          )}
+
+          {step === 5 && (
+            <div className="space-y-4 text-sm">
+              <Row k="Cliente" v={`${f.customer_name} · ${f.phone}`} />
+              <Row k="Veículo" v={`${f.vehicle_type === "car" ? "Carro" : "Moto"} · ${f.brand} ${f.model} ${f.year} · ${f.color} · ${f.plate}`} />
+              <Row k="Data" v={`${date ? format(date, "dd/MM/yyyy (EEEE)", { locale: ptBR }) : ""} às ${time ?? ""}`} />
+              <Row k="Tempo estimado" v={fmtDur(duration)} />
+              <div className="border-t border-border pt-3">
+                {chosen.map((s) => <Row key={s.id} k={`${s.is_addon ? "+ " : ""}${s.name}`} v={brl(s.price)} />)}
+              </div>
+              <div className="flex justify-between border-t border-border pt-3 text-lg font-black"><span>Total</span><span className="text-primary">{brl(total)}</span></div>
+              {f.notes && <Row k="Observações" v={f.notes} />}
+            </div>
+          )}
+          {err && <p className="mt-4 rounded-md bg-destructive/15 p-3 text-sm text-destructive">{err}</p>}
+        </div>
+
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <Button variant="outline" disabled={step === 0} onClick={() => setStep(step - 1)}><ChevronLeft /> Voltar</Button>
+          <span className="text-sm text-muted-foreground">{brl(total)}</span>
+          {step < 5 ? (
+            <Button className="bg-brand text-primary-foreground" disabled={!canNext} onClick={() => setStep(step + 1)}>Próximo <ChevronRight /></Button>
+          ) : (
+            <Button className="bg-brand text-primary-foreground shadow-glow" disabled={sending} onClick={confirm}>{sending && <Loader2 className="animate-spin" />} CONFIRMAR AGENDAMENTO</Button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const fmtDur = (m: number) => `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, "0") : ""}`;
+
+function Field({ label, v, on, placeholder }: { label: string; v: string; on: (v: string) => void; placeholder?: string }) {
+  return <div className="space-y-1.5"><Label>{label}</Label><Input value={v} onChange={(e) => on(e.target.value)} placeholder={placeholder ?? ""} aria-label={label} /></div>;
+}
+function Row({ k, v }: { k: string; v: string }) {
+  return <div className="flex justify-between gap-4"><span className="text-muted-foreground">{k}</span><span className="text-right">{v}</span></div>;
+}
+type Svc = { id: string; name: string; description: string; price: number; duration_min: number; image_url: string | null };
+function ServiceCard({ s, on, toggle }: { s: Svc; on: boolean; toggle: () => void }) {
+  return (
+    <button type="button" onClick={toggle} className={`overflow-hidden rounded-xl border text-left transition-all hover:-translate-y-0.5 ${on ? "border-primary shadow-glow" : "border-border hover:border-primary/50"}`}>
+      {s.image_url && <img src={s.image_url} alt={s.name} loading="lazy" className="h-28 w-full object-cover" />}
+      <div className="p-4">
+        <div className="flex items-start justify-between gap-2"><h4 className="font-bold">{s.name}</h4>{on && <Check className="h-5 w-5 shrink-0 text-primary" />}</div>
+        <p className="mt-1 text-xs text-muted-foreground">{s.description}</p>
+        <div className="mt-3 flex justify-between text-sm"><span className="font-bold text-primary">{brl(s.price)}</span><span className="text-muted-foreground">{fmtDur(s.duration_min)}</span></div>
+      </div>
+    </button>
+  );
+}
