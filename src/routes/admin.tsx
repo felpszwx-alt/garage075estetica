@@ -1,0 +1,339 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { z } from "zod";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
+import { CalendarDays, LayoutDashboard, LogOut, Settings, Wrench, Camera, Loader2, Trash2, Plus } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { STATUSES, brl, statusLabel } from "@/lib/slots";
+import logo from "@/assets/garage075-logo.png.asset.json";
+
+export const Route = createFileRoute("/admin")({
+  validateSearch: z.object({ tab: z.string().optional() }),
+  head: () => ({
+    meta: [
+      { title: "Painel — GARAGE075" },
+      { name: "description", content: "Painel administrativo GARAGE075." },
+      { name: "robots", content: "noindex" },
+      { property: "og:title", content: "Painel — GARAGE075" },
+      { property: "og:description", content: "Painel administrativo." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: Admin,
+});
+
+type Session = Awaited<ReturnType<typeof supabase.auth.getSession>>["data"]["session"];
+
+function Admin() {
+  const [session, setSession] = useState<Session>(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    supabase.auth.getSession().then(({ data: d }) => { setSession(d.session); setReady(true); });
+    return () => data.subscription.unsubscribe();
+  }, []);
+  const isAdmin = useQuery({
+    queryKey: ["isAdmin", session?.user.id],
+    enabled: !!session,
+    queryFn: async () => (await supabase.from("user_roles").select("role").eq("role", "admin").maybeSingle()).data != null,
+  });
+  if (!ready) return <Center><Loader2 className="animate-spin text-primary" /></Center>;
+  if (!session) return <Login />;
+  if (isAdmin.isLoading) return <Center><Loader2 className="animate-spin text-primary" /></Center>;
+  if (!isAdmin.data) return <Center><p>Sua conta não tem acesso de administrador.</p><Button variant="outline" onClick={() => supabase.auth.signOut()}>Sair</Button></Center>;
+  return <Panel />;
+}
+
+function Center({ children }: { children: React.ReactNode }) {
+  return <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background p-4">{children}</div>;
+}
+
+function Login() {
+  const [email, setEmail] = useState(""); const [pw, setPw] = useState("");
+  const [mode, setMode] = useState<"in" | "up">("in"); const [msg, setMsg] = useState<string>(); const [busy, setBusy] = useState(false);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true); setMsg(undefined);
+    if (mode === "in") {
+      const { error } = await supabase.auth.signInWithPassword({ email, password: pw });
+      if (error) setMsg("E-mail ou senha inválidos.");
+    } else {
+      const { error } = await supabase.auth.signUp({ email, password: pw, options: { emailRedirectTo: `${window.location.origin}/admin` } });
+      setMsg(error ? error.message : "Conta criada! Confirme pelo link enviado ao seu e-mail.");
+    }
+    setBusy(false);
+  }
+  return (
+    <Center>
+      <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-2xl border border-border bg-card p-8">
+        <img src={logo.url} alt="GARAGE075" className="mx-auto h-20 w-20 rounded-lg" />
+        <h1 className="text-center text-xl font-bold">Painel administrativo</h1>
+        <div className="space-y-1.5"><Label htmlFor="em">E-mail</Label><Input id="em" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
+        <div className="space-y-1.5"><Label htmlFor="pw">Senha</Label><Input id="pw" type="password" minLength={6} value={pw} onChange={(e) => setPw(e.target.value)} required /></div>
+        {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
+        <Button type="submit" disabled={busy} className="w-full bg-brand text-primary-foreground">{mode === "in" ? "Entrar" : "Criar conta"}</Button>
+        <button type="button" className="w-full text-xs text-muted-foreground hover:text-foreground" onClick={() => setMode(mode === "in" ? "up" : "in")}>
+          {mode === "in" ? "Primeiro acesso? Criar conta de administrador" : "Já tenho conta"}
+        </button>
+      </form>
+    </Center>
+  );
+}
+
+const TABS = [
+  { k: "dashboard", l: "Dashboard", I: LayoutDashboard },
+  { k: "agendamentos", l: "Agendamentos", I: CalendarDays },
+  { k: "servicos", l: "Serviços", I: Wrench },
+  { k: "config", l: "Configurações", I: Settings },
+];
+
+function Panel() {
+  const { tab = "dashboard" } = Route.useSearch();
+  const nav = Route.useNavigate();
+  return (
+    <div className="min-h-screen bg-background md:grid md:grid-cols-[220px_1fr]">
+      <aside className="border-b border-sidebar-border bg-sidebar p-3 md:min-h-screen md:border-r md:border-b-0">
+        <div className="mb-4 flex items-center gap-2 px-2"><img src={logo.url} alt="" className="h-9 w-9 rounded" /><span className="font-black text-chrome">GARAGE075</span></div>
+        <nav className="flex gap-1 overflow-x-auto md:flex-col">
+          {TABS.map(({ k, l, I }) => (
+            <button key={k} onClick={() => nav({ to: ".", search: { tab: k } })} className={`flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors ${tab === k ? "bg-brand text-primary-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent"}`}><I className="h-4 w-4" /> {l}</button>
+          ))}
+          <button onClick={() => supabase.auth.signOut()} className="flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-sidebar-accent"><LogOut className="h-4 w-4" /> Sair</button>
+        </nav>
+      </aside>
+      <main className="min-w-0 p-4 md:p-8">
+        {tab === "dashboard" && <Dashboard />}
+        {tab === "agendamentos" && <Appointments />}
+        {tab === "servicos" && <Services />}
+        {tab === "config" && <Config />}
+      </main>
+    </div>
+  );
+}
+
+const spDate = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+const dt = (s: string) => new Date(s).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
+
+function useAppointments() {
+  return useQuery({
+    queryKey: ["admin-appts"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("appointments").select("*, appointment_items(name,price,is_addon)").order("start_at", { ascending: false }).limit(500);
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+function Dashboard() {
+  const { data = [] } = useAppointments();
+  const today = spDate(new Date().toISOString()); const month = today.slice(0, 7);
+  const valid = data.filter((a) => a.status !== "cancelado");
+  const todays = valid.filter((a) => spDate(a.start_at) === today);
+  const done = (a: { status: string }) => a.status === "finalizado" || a.status === "entregue";
+  const cards = [
+    ["Agendamentos hoje", todays.length],
+    ["Em andamento", valid.filter((a) => ["iniciado", "andamento", "aguardando_finalizacao"].includes(a.status)).length],
+    ["Finalizados", valid.filter(done).length],
+    ["Faturamento do dia", brl(todays.filter(done).reduce((s, a) => s + Number(a.total), 0))],
+    ["Faturamento do mês", brl(valid.filter((a) => done(a) && spDate(a.start_at).startsWith(month)).reduce((s, a) => s + Number(a.total), 0))],
+    ["Carros atendidos", valid.filter((a) => done(a) && a.vehicle_type === "car").length],
+    ["Motos atendidas", valid.filter((a) => done(a) && a.vehicle_type === "moto").length],
+  ] as const;
+  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(Date.now() - (6 - i) * 86400000).toISOString(); const k = spDate(d);
+    return { dia: k.slice(8) + "/" + k.slice(5, 7), valor: valid.filter((a) => done(a) && spDate(a.start_at) === k).reduce((s, a) => s + Number(a.total), 0) }; });
+  const upcoming = valid.filter((a) => new Date(a.start_at) > new Date() && a.status === "agendado").reverse().slice(0, 5);
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-black">Dashboard</h1>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{cards.map(([l, v]) => <div key={l} className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">{l}</p><p className="mt-1 text-2xl font-black text-primary">{v}</p></div>)}</div>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="rounded-xl border border-border bg-card p-4"><p className="mb-3 font-semibold">Faturamento — últimos 7 dias</p>
+          <div className="h-56"><ResponsiveContainer><BarChart data={days}><XAxis dataKey="dia" stroke="var(--muted-foreground)" fontSize={12} /><YAxis stroke="var(--muted-foreground)" fontSize={12} /><Tooltip formatter={(v) => brl(Number(v))} contentStyle={{ background: "var(--card)", border: "1px solid var(--border)" }} /><Bar dataKey="valor" fill="var(--primary)" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></div></div>
+        <div className="rounded-xl border border-border bg-card p-4"><p className="mb-3 font-semibold">Próximos agendamentos</p>
+          {upcoming.length === 0 && <p className="text-sm text-muted-foreground">Nenhum.</p>}
+          {upcoming.map((a) => <div key={a.id} className="flex justify-between border-b border-border py-2 text-sm last:border-0"><span>{dt(a.start_at)} · {a.customer_name}</span><span className="text-muted-foreground">{a.brand} {a.model}</span></div>)}</div>
+      </div>
+    </div>
+  );
+}
+
+function Appointments() {
+  const qc = useQueryClient();
+  const { data = [], isLoading } = useAppointments();
+  const [filter, setFilter] = useState(""); const [open, setOpen] = useState<string>();
+  const setStatus = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: string }) => {
+      const { data: u } = await supabase.auth.getUser();
+      const r1 = await supabase.from("appointments").update({ status }).eq("id", id); if (r1.error) throw r1.error;
+      const r2 = await supabase.from("status_history").insert({ appointment_id: id, status, changed_by: u.user?.email ?? "admin" }); if (r2.error) throw r2.error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-appts"] }),
+  });
+  const list = data.filter((a) => !filter || `${a.code} ${a.customer_name} ${a.plate} ${a.phone}`.toLowerCase().includes(filter.toLowerCase()));
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-black">Agendamentos</h1><Input className="max-w-xs" placeholder="Buscar código, nome, placa..." value={filter} onChange={(e) => setFilter(e.target.value)} /></div>
+      {isLoading && <Loader2 className="animate-spin text-primary" />}
+      {list.map((a) => (
+        <div key={a.id} className="rounded-xl border border-border bg-card p-4">
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+            <button className="min-w-0 text-left" onClick={() => setOpen(open === a.id ? undefined : a.id)}>
+              <p className="font-semibold"><span className="font-mono text-primary">{a.code}</span> · {a.customer_name} · {a.phone}</p>
+              <p className="truncate text-sm text-muted-foreground">{dt(a.start_at)} · {a.vehicle_type === "car" ? "Carro" : "Moto"} {a.brand} {a.model} {a.plate} · {brl(Number(a.total))}</p>
+            </button>
+            <select value={a.status} onChange={(e) => setStatus.mutate({ id: a.id, status: e.target.value })} className="rounded-md border border-input bg-background px-3 py-2 text-sm">
+              {STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+            </select>
+          </div>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {a.status === "agendado" || a.status === "aguardando" ? <Button size="sm" onClick={() => setStatus.mutate({ id: a.id, status: "iniciado" })}>Iniciar</Button> : null}
+            {["iniciado", "andamento", "aguardando_finalizacao"].includes(a.status) && <Button size="sm" onClick={() => setStatus.mutate({ id: a.id, status: "finalizado" })}>Finalizar</Button>}
+            {a.status === "finalizado" && <Button size="sm" variant="outline" onClick={() => setStatus.mutate({ id: a.id, status: "entregue" })}>Marcar entregue</Button>}
+          </div>
+          {open === a.id && (
+            <div className="mt-4 space-y-3 border-t border-border pt-4 text-sm">
+              <ul>{a.appointment_items.map((i) => <li key={i.name} className="flex justify-between"><span>{i.is_addon ? "+ " : ""}{i.name}</span><span>{brl(Number(i.price))}</span></li>)}</ul>
+              {a.notes && <p className="text-muted-foreground">Obs.: {a.notes}</p>}
+              <p className="text-muted-foreground">Status atual: {statusLabel(a.status)}</p>
+              <Photos appointmentId={a.id} />
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Photos({ appointmentId }: { appointmentId: string }) {
+  const qc = useQueryClient(); const [caption, setCaption] = useState(""); const [busy, setBusy] = useState(false);
+  const photos = useQuery({
+    queryKey: ["photos", appointmentId],
+    queryFn: async () => {
+      const { data } = await supabase.from("appointment_photos").select("*").eq("appointment_id", appointmentId);
+      if (!data?.length) return [];
+      const { data: s } = await supabase.storage.from("vehicle-photos").createSignedUrls(data.map((p) => p.path), 3600);
+      return data.map((p, i) => ({ ...p, url: s?.[i]?.signedUrl ?? "" }));
+    },
+  });
+  async function upload(files: FileList | null) {
+    if (!files?.length) return; setBusy(true);
+    for (const f of Array.from(files)) {
+      const path = `${appointmentId}/${Date.now()}-${f.name.replace(/[^\w.]/g, "_")}`;
+      const up = await supabase.storage.from("vehicle-photos").upload(path, f);
+      if (!up.error) await supabase.from("appointment_photos").insert({ appointment_id: appointmentId, path, caption });
+    }
+    setBusy(false); setCaption(""); qc.invalidateQueries({ queryKey: ["photos", appointmentId] });
+  }
+  return (
+    <div className="space-y-2">
+      <p className="font-semibold">Fotos do veículo</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input className="max-w-xs" placeholder="Descrição (opcional)" value={caption} onChange={(e) => setCaption(e.target.value)} />
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-brand px-3 py-2 text-primary-foreground">
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />} Tirar / enviar fotos
+          <input type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={(e) => upload(e.target.files)} />
+        </label>
+      </div>
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">{photos.data?.map((p) => <img key={p.id} src={p.url} alt={p.caption} className="aspect-square rounded-md object-cover" />)}</div>
+    </div>
+  );
+}
+
+type Svc = { id?: string; name: string; category: string; description: string; price: number; duration_min: number; vehicle_type: string; image_url: string | null; is_addon: boolean; active: boolean };
+const blank: Svc = { name: "", category: "Geral", description: "", price: 0, duration_min: 60, vehicle_type: "both", image_url: null, is_addon: false, active: true };
+
+function Services() {
+  const qc = useQueryClient(); const [edit, setEdit] = useState<Svc>();
+  const { data = [] } = useQuery({ queryKey: ["admin-services"], queryFn: async () => (await supabase.from("services").select("*").order("is_addon").order("category").order("name")).data ?? [] });
+  const save = useMutation({
+    mutationFn: async (s: Svc) => {
+      const { id, ...row } = s;
+      const r = id ? await supabase.from("services").update(row).eq("id", id) : await supabase.from("services").insert(row);
+      if (r.error) throw r.error;
+    },
+    onSuccess: () => { setEdit(undefined); qc.invalidateQueries({ queryKey: ["admin-services"] }); qc.invalidateQueries({ queryKey: ["catalog"] }); },
+  });
+  const del = useMutation({
+    mutationFn: async (id: string) => { const r = await supabase.from("services").delete().eq("id", id); if (r.error) throw r.error; },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-services"] }),
+  });
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between"><h1 className="text-2xl font-black">Serviços</h1><Button className="bg-brand text-primary-foreground" onClick={() => setEdit(blank)}><Plus /> Novo</Button></div>
+      {edit && (
+        <form className="grid gap-3 rounded-xl border border-primary bg-card p-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); save.mutate(edit); }}>
+          <div className="space-y-1"><Label>Nome</Label><Input required value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></div>
+          <div className="space-y-1"><Label>Categoria</Label><Input value={edit.category} onChange={(e) => setEdit({ ...edit, category: e.target.value })} /></div>
+          <div className="space-y-1"><Label>Preço (R$)</Label><Input type="number" step="0.01" min="0" value={edit.price} onChange={(e) => setEdit({ ...edit, price: Number(e.target.value) })} /></div>
+          <div className="space-y-1"><Label>Duração (min)</Label><Input type="number" min="5" value={edit.duration_min} onChange={(e) => setEdit({ ...edit, duration_min: Number(e.target.value) })} /></div>
+          <div className="space-y-1"><Label>Veículo</Label><select className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={edit.vehicle_type} onChange={(e) => setEdit({ ...edit, vehicle_type: e.target.value })}><option value="both">Carro e moto</option><option value="car">Carro</option><option value="moto">Moto</option></select></div>
+          <div className="space-y-1"><Label>URL da imagem</Label><Input value={edit.image_url ?? ""} onChange={(e) => setEdit({ ...edit, image_url: e.target.value || null })} /></div>
+          <div className="space-y-1 sm:col-span-2"><Label>Descrição</Label><Textarea value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} /></div>
+          <label className="flex items-center gap-2 text-sm"><Switch checked={edit.is_addon} onCheckedChange={(v) => setEdit({ ...edit, is_addon: v })} /> É adicional</label>
+          <label className="flex items-center gap-2 text-sm"><Switch checked={edit.active} onCheckedChange={(v) => setEdit({ ...edit, active: v })} /> Ativo</label>
+          <div className="flex gap-2 sm:col-span-2"><Button type="submit" className="bg-brand text-primary-foreground">Salvar</Button><Button type="button" variant="outline" onClick={() => setEdit(undefined)}>Cancelar</Button></div>
+        </form>
+      )}
+      <div className="grid gap-3 md:grid-cols-2">
+        {data.map((s) => (
+          <div key={s.id} className={`rounded-xl border border-border bg-card p-4 ${s.active ? "" : "opacity-50"}`}>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+              <div className="min-w-0"><p className="truncate font-bold">{s.is_addon ? "+ " : ""}{s.name}</p><p className="text-xs text-muted-foreground">{s.category} · {s.vehicle_type === "both" ? "Carro e moto" : s.vehicle_type === "car" ? "Carro" : "Moto"} · {s.duration_min} min</p></div>
+              <p className="font-bold text-primary">{brl(Number(s.price))}</p>
+            </div>
+            <div className="mt-3 flex gap-2">
+              <Button size="sm" variant="outline" onClick={() => setEdit({ ...s, price: Number(s.price) })}>Editar</Button>
+              <Button size="sm" variant="outline" onClick={() => save.mutate({ ...s, price: Number(s.price), active: !s.active })}>{s.active ? "Desativar" : "Ativar"}</Button>
+              <Button size="sm" variant="ghost" aria-label="Excluir" onClick={() => confirm("Excluir serviço?") && del.mutate(s.id)}><Trash2 className="h-4 w-4" /></Button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const DAYS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+function Config() {
+  const qc = useQueryClient();
+  const hours = useQuery({ queryKey: ["admin-hours"], queryFn: async () => (await supabase.from("business_hours").select("*").order("weekday")).data ?? [] });
+  const settings = useQuery({ queryKey: ["admin-settings"], queryFn: async () => (await supabase.from("app_settings").select("*").eq("id", 1).single()).data });
+  const blocked = useQuery({ queryKey: ["admin-blocked"], queryFn: async () => (await supabase.from("blocked_dates").select("*").order("date")).data ?? [] });
+  const [bd, setBd] = useState(""); const [reason, setReason] = useState("");
+  const inv = () => { qc.invalidateQueries({ queryKey: ["admin-hours"] }); qc.invalidateQueries({ queryKey: ["admin-settings"] }); qc.invalidateQueries({ queryKey: ["admin-blocked"] }); qc.invalidateQueries({ queryKey: ["catalog"] }); };
+  return (
+    <div className="space-y-8">
+      <h1 className="text-2xl font-black">Configurações</h1>
+      <section className="rounded-xl border border-border bg-card p-4">
+        <p className="mb-3 font-semibold">Horário de funcionamento</p>
+        {hours.data?.map((h) => (
+          <div key={h.weekday} className="grid grid-cols-[110px_auto_1fr_1fr] items-center gap-3 border-b border-border py-2 last:border-0">
+            <span className="text-sm">{DAYS[h.weekday]}</span>
+            <Switch checked={h.is_open} onCheckedChange={async (v) => { await supabase.from("business_hours").update({ is_open: v }).eq("weekday", h.weekday); inv(); }} />
+            <Input type="time" defaultValue={h.open_time.slice(0, 5)} onBlur={async (e) => { await supabase.from("business_hours").update({ open_time: e.target.value }).eq("weekday", h.weekday); inv(); }} />
+            <Input type="time" defaultValue={h.close_time.slice(0, 5)} onBlur={async (e) => { await supabase.from("business_hours").update({ close_time: e.target.value }).eq("weekday", h.weekday); inv(); }} />
+          </div>
+        ))}
+      </section>
+      {settings.data && (
+        <section className="grid gap-4 rounded-xl border border-border bg-card p-4 sm:grid-cols-2">
+          <div className="space-y-1"><Label>Veículos atendidos ao mesmo tempo</Label><Input type="number" min="1" defaultValue={settings.data.capacity} onBlur={async (e) => { await supabase.from("app_settings").update({ capacity: Math.max(1, Number(e.target.value)) }).eq("id", 1); inv(); }} /></div>
+          <div className="space-y-1"><Label>Intervalo entre horários (min)</Label><Input type="number" min="10" step="5" defaultValue={settings.data.slot_interval_min} onBlur={async (e) => { await supabase.from("app_settings").update({ slot_interval_min: Math.max(10, Number(e.target.value)) }).eq("id", 1); inv(); }} /></div>
+        </section>
+      )}
+      <section className="rounded-xl border border-border bg-card p-4">
+        <p className="mb-3 font-semibold">Feriados, folgas e bloqueios</p>
+        <div className="flex flex-wrap gap-2"><Input type="date" className="max-w-44" value={bd} onChange={(e) => setBd(e.target.value)} /><Input className="max-w-xs" placeholder="Motivo" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <Button disabled={!bd} onClick={async () => { await supabase.from("blocked_dates").insert({ date: bd, reason }); setBd(""); setReason(""); inv(); }}>Bloquear</Button></div>
+        <ul className="mt-3 space-y-1 text-sm">{blocked.data?.map((b) => <li key={b.id} className="flex items-center justify-between"><span>{b.date.split("-").reverse().join("/")} — {b.reason}</span><Button size="sm" variant="ghost" aria-label="Remover" onClick={async () => { await supabase.from("blocked_dates").delete().eq("id", b.id); inv(); }}><Trash2 className="h-4 w-4" /></Button></li>)}</ul>
+      </section>
+    </div>
+  );
+}

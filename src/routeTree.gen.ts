@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AcompanheRouteImport } from './routes/acompanhe'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AgendarRouteImport } from './routes/agendar'
 
 const IndexRoute = IndexRouteImport.update({
@@ -23,6 +24,11 @@ const AcompanheRoute = AcompanheRouteImport.update({
   path: '/acompanhe',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AgendarRoute = AgendarRouteImport.update({
   id: '/agendar',
   path: '/agendar',
@@ -32,30 +38,34 @@ const AgendarRoute = AgendarRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/acompanhe': typeof AcompanheRoute
+  '/admin': typeof AdminRoute
   '/agendar': typeof AgendarRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/acompanhe': typeof AcompanheRoute
+  '/admin': typeof AdminRoute
   '/agendar': typeof AgendarRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/acompanhe': typeof AcompanheRoute
+  '/admin': typeof AdminRoute
   '/agendar': typeof AgendarRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/acompanhe' | '/agendar'
+  fullPaths: '/' | '/acompanhe' | '/admin' | '/agendar'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/acompanhe' | '/agendar'
-  id: '__root__' | '/' | '/acompanhe' | '/agendar'
+  to: '/' | '/acompanhe' | '/admin' | '/agendar'
+  id: '__root__' | '/' | '/acompanhe' | '/admin' | '/agendar'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AcompanheRoute: typeof AcompanheRoute
+  AdminRoute: typeof AdminRoute
   AgendarRoute: typeof AgendarRoute
 }
 
@@ -75,6 +85,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AcompanheRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/agendar': {
       id: '/agendar'
       path: '/agendar'
@@ -88,6 +105,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AcompanheRoute: AcompanheRoute,
+  AdminRoute: AdminRoute,
   AgendarRoute: AgendarRoute,
 }
 export const routeTree = rootRouteImport
