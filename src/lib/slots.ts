@@ -16,17 +16,30 @@ export function computeSlots(o: {
   capacity: number;
   busy: Busy[];
   now: number;
+  bufferMin?: number;
+  blocked?: Busy[];
+  pause?: Busy;
 }): string[] {
   const out: string[] = [];
   const openAt = toInstant(o.date, o.open);
   const closeAt = toInstant(o.date, o.close);
+  if (o.intervalMin <= 0 || o.durationMin <= 0 || o.capacity <= 0) return [];
   const step = o.intervalMin * 60000;
   const dur = o.durationMin * 60000;
   for (let t = openAt; t + dur <= closeAt; t += step) {
     if (t <= o.now) continue;
     const end = t + dur;
-    const overlaps = o.busy.filter((b) => b.start < end && b.end > t).length;
-    if (overlaps >= o.capacity) continue;
+    const reservedEnd = end + (o.bufferMin ?? 0) * 60000;
+    if (o.pause && o.pause.start < end && o.pause.end > t) continue;
+    if (o.blocked?.some((b) => b.start < end && b.end > t)) continue;
+    const events = o.busy.flatMap((b) => {
+      const bEnd = b.end + (o.bufferMin ?? 0) * 60000;
+      return b.start < reservedEnd && bEnd > t
+        ? [{ t: Math.max(t, b.start), d: 1 }, { t: Math.min(reservedEnd, bEnd), d: -1 }] : [];
+    }).sort((a, b) => a.t - b.t || a.d - b.d);
+    let concurrent = 0, peak = 0;
+    for (const e of events) { concurrent += e.d; peak = Math.max(peak, concurrent); }
+    if (peak >= o.capacity) continue;
     const d = new Date(t - 3 * 3600000);
     out.push(`${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`);
   }

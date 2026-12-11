@@ -16,19 +16,43 @@ export type Database = {
     Tables: {
       app_settings: {
         Row: {
+          address: string
+          buffer_min: number
+          business_name: string
           capacity: number
           id: number
+          logo_url: string | null
+          max_advance_days: number
+          message_template: string
+          payment_methods: string
+          phone: string
           slot_interval_min: number
         }
         ComputedFields: never
         Insert: {
+          address?: string
+          buffer_min?: number
+          business_name?: string
           capacity?: number
           id?: number
+          logo_url?: string | null
+          max_advance_days?: number
+          message_template?: string
+          payment_methods?: string
+          phone?: string
           slot_interval_min?: number
         }
         Update: {
+          address?: string
+          buffer_min?: number
+          business_name?: string
           capacity?: number
           id?: number
+          logo_url?: string | null
+          max_advance_days?: number
+          message_template?: string
+          payment_methods?: string
+          phone?: string
           slot_interval_min?: number
         }
         Relationships: []
@@ -114,67 +138,97 @@ export type Database = {
       }
       appointments: {
         Row: {
+          adjustment_total: number
           brand: string
           code: string
           color: string
           created_at: string
+          customer_id: string | null
           customer_name: string
           duration_min: number
           email: string | null
           end_at: string
+          finished_at: string | null
           id: string
           model: string
           notes: string
           phone: string
           plate: string
           start_at: string
+          started_at: string | null
           status: string
           total: number
+          vehicle_id: string | null
           vehicle_type: string
           year: string
         }
         ComputedFields: never
         Insert: {
+          adjustment_total?: number
           brand: string
           code: string
           color?: string
           created_at?: string
+          customer_id?: string | null
           customer_name: string
           duration_min: number
           email?: string | null
           end_at: string
+          finished_at?: string | null
           id?: string
           model: string
           notes?: string
           phone: string
           plate?: string
           start_at: string
+          started_at?: string | null
           status?: string
           total: number
+          vehicle_id?: string | null
           vehicle_type: string
           year?: string
         }
         Update: {
+          adjustment_total?: number
           brand?: string
           code?: string
           color?: string
           created_at?: string
+          customer_id?: string | null
           customer_name?: string
           duration_min?: number
           email?: string | null
           end_at?: string
+          finished_at?: string | null
           id?: string
           model?: string
           notes?: string
           phone?: string
           plate?: string
           start_at?: string
+          started_at?: string | null
           status?: string
           total?: number
+          vehicle_id?: string | null
           vehicle_type?: string
           year?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "appointments_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appointments_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       blocked_dates: {
         Row: {
@@ -195,8 +249,32 @@ export type Database = {
         }
         Relationships: []
       }
+      blocked_slots: {
+        Row: {
+          end_at: string
+          id: string
+          reason: string
+          start_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          end_at: string
+          id?: string
+          reason?: string
+          start_at: string
+        }
+        Update: {
+          end_at?: string
+          id?: string
+          reason?: string
+          start_at?: string
+        }
+        Relationships: []
+      }
       business_hours: {
         Row: {
+          break_end: string | null
+          break_start: string | null
           close_time: string
           is_open: boolean
           open_time: string
@@ -204,18 +282,86 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          break_end?: string | null
+          break_start?: string | null
           close_time?: string
           is_open?: boolean
           open_time?: string
           weekday: number
         }
         Update: {
+          break_end?: string | null
+          break_start?: string | null
           close_time?: string
           is_open?: boolean
           open_time?: string
           weekday?: number
         }
         Relationships: []
+      }
+      customers: {
+        Row: {
+          created_at: string
+          email: string | null
+          id: string
+          name: string
+          phone: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          name: string
+          phone: string
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          name?: string
+          phone?: string
+        }
+        Relationships: []
+      }
+      price_adjustments: {
+        Row: {
+          amount: number
+          appointment_id: string
+          created_at: string
+          id: string
+          kind: string
+          reason: string
+          value: number
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          appointment_id: string
+          created_at?: string
+          id?: string
+          kind: string
+          reason: string
+          value: number
+        }
+        Update: {
+          amount?: number
+          appointment_id?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          reason?: string
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "price_adjustments_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       services: {
         Row: {
@@ -230,6 +376,7 @@ export type Database = {
           name: string
           price: number
           vehicle_type: string
+          verified: boolean
         }
         ComputedFields: never
         Insert: {
@@ -244,6 +391,7 @@ export type Database = {
           name: string
           price?: number
           vehicle_type?: string
+          verified?: boolean
         }
         Update: {
           active?: boolean
@@ -257,6 +405,7 @@ export type Database = {
           name?: string
           price?: number
           vehicle_type?: string
+          verified?: boolean
         }
         Relationships: []
       }
@@ -311,6 +460,51 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      vehicles: {
+        Row: {
+          brand: string
+          color: string
+          created_at: string
+          customer_id: string
+          id: string
+          model: string
+          plate: string
+          vehicle_type: string
+          year: string
+        }
+        ComputedFields: never
+        Insert: {
+          brand: string
+          color?: string
+          created_at?: string
+          customer_id: string
+          id?: string
+          model: string
+          plate?: string
+          vehicle_type: string
+          year?: string
+        }
+        Update: {
+          brand?: string
+          color?: string
+          created_at?: string
+          customer_id?: string
+          id?: string
+          model?: string
+          plate?: string
+          vehicle_type?: string
+          year?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vehicles_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {

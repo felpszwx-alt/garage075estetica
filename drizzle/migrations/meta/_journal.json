@@ -15,6 +15,20 @@
       "when": 1796835134575,
       "tag": "0001_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796953363084,
+      "tag": "0002_secure_booking_and_admin",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796953383726,
+      "tag": "0003_atomic_booking_final",
+      "breakpoints": true
     }
   ]
 }

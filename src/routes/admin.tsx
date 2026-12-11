@@ -1,9 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { z } from "zod";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import { CalendarDays, LayoutDashboard, LogOut, Settings, Wrench, Camera, Loader2, Trash2, Plus } from "lucide-react";
+import { useAuth } from "@/hooks/auth-context";
+import { serviceSchema } from "@/lib/booking.schemas";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,25 +31,17 @@ export const Route = createFileRoute("/admin")({
   component: Admin,
 });
 
-type Session = Awaited<ReturnType<typeof supabase.auth.getSession>>["data"]["session"];
-
 function Admin() {
-  const [session, setSession] = useState<Session>(null);
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
-    supabase.auth.getSession().then(({ data: d }) => { setSession(d.session); setReady(true); });
-    return () => data.subscription.unsubscribe();
-  }, []);
+  const { user, ready, signOut } = useAuth();
   const isAdmin = useQuery({
-    queryKey: ["isAdmin", session?.user.id],
-    enabled: !!session,
+    queryKey: ["isAdmin", user?.id],
+    enabled: !!user,
     queryFn: async () => (await supabase.from("user_roles").select("role").eq("role", "admin").maybeSingle()).data != null,
   });
   if (!ready) return <Center><Loader2 className="animate-spin text-primary" /></Center>;
-  if (!session) return <Login />;
+  if (!user) return <Login />;
   if (isAdmin.isLoading) return <Center><Loader2 className="animate-spin text-primary" /></Center>;
-  if (!isAdmin.data) return <Center><p>Sua conta não tem acesso de administrador.</p><Button variant="outline" onClick={() => supabase.auth.signOut()}>Sair</Button></Center>;
+  if (!isAdmin.data) return <Center><p>Sua conta não tem acesso de administrador.</p><Button variant="outline" onClick={() => signOut()}>Sair</Button></Center>;
   return <Panel />;
 }
 
@@ -65,7 +59,7 @@ function Login() {
       if (error) setMsg("E-mail ou senha inválidos.");
     } else {
       const { error } = await supabase.auth.signUp({ email, password: pw, options: { emailRedirectTo: `${window.location.origin}/admin` } });
-      setMsg(error ? error.message : "Conta criada! Confirme pelo link enviado ao seu e-mail.");
+      setMsg(error ? error.message : "Conta criada! Confirme o e-mail. O painel é reservado a contas autorizadas.");
     }
     setBusy(false);
   }
@@ -79,7 +73,7 @@ function Login() {
         {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
         <Button type="submit" disabled={busy} className="w-full bg-brand text-primary-foreground">{mode === "in" ? "Entrar" : "Criar conta"}</Button>
         <button type="button" className="w-full text-xs text-muted-foreground hover:text-foreground" onClick={() => setMode(mode === "in" ? "up" : "in")}>
-          {mode === "in" ? "Primeiro acesso? Criar conta de administrador" : "Já tenho conta"}
+          {mode === "in" ? "Primeiro acesso? Criar conta" : "Já tenho conta"}
         </button>
       </form>
     </Center>
@@ -94,6 +88,7 @@ const TABS = [
 ];
 
 function Panel() {
+  const { signOut } = useAuth();
   const { tab = "dashboard" } = Route.useSearch();
   const nav = Route.useNavigate();
   return (
@@ -104,7 +99,7 @@ function Panel() {
           {TABS.map(({ k, l, I }) => (
             <button key={k} onClick={() => nav({ to: ".", search: { tab: k } })} className={`flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors ${tab === k ? "bg-brand text-primary-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent"}`}><I className="h-4 w-4" /> {l}</button>
           ))}
-          <button onClick={() => supabase.auth.signOut()} className="flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-sidebar-accent"><LogOut className="h-4 w-4" /> Sair</button>
+          <button onClick={() => signOut()} className="flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-sidebar-accent"><LogOut className="h-4 w-4" /> Sair</button>
         </nav>
       </aside>
       <main className="min-w-0 p-4 md:p-8">
@@ -170,9 +165,9 @@ function Appointments() {
   const [filter, setFilter] = useState(""); const [open, setOpen] = useState<string>();
   const setStatus = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: string }) => {
-      const { data: u } = await supabase.auth.getUser();
+      
       const r1 = await supabase.from("appointments").update({ status }).eq("id", id); if (r1.error) throw r1.error;
-      const r2 = await supabase.from("status_history").insert({ appointment_id: id, status, changed_by: u.user?.email ?? "admin" }); if (r2.error) throw r2.error;
+      
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-appts"] }),
   });
@@ -246,15 +241,15 @@ function Photos({ appointmentId }: { appointmentId: string }) {
   );
 }
 
-type Svc = { id?: string; name: string; category: string; description: string; price: number; duration_min: number; vehicle_type: string; image_url: string | null; is_addon: boolean; active: boolean };
-const blank: Svc = { name: "", category: "Geral", description: "", price: 0, duration_min: 60, vehicle_type: "both", image_url: null, is_addon: false, active: true };
+type Svc = { id?: string; name: string; category: string; description: string; price: number; duration_min: number; vehicle_type: string; image_url: string | null; is_addon: boolean; active: boolean; verified: boolean };
+const blank: Svc = { name: "", category: "Geral", description: "", price: 0, duration_min: 60, vehicle_type: "both", image_url: null, is_addon: false, active: true, verified: true };
 
 function Services() {
   const qc = useQueryClient(); const [edit, setEdit] = useState<Svc>();
   const { data = [] } = useQuery({ queryKey: ["admin-services"], queryFn: async () => (await supabase.from("services").select("*").order("is_addon").order("category").order("name")).data ?? [] });
   const save = useMutation({
     mutationFn: async (s: Svc) => {
-      const { id, ...row } = s;
+      const { id, ...row } = serviceSchema.parse(s);
       const r = id ? await supabase.from("services").update(row).eq("id", id) : await supabase.from("services").insert(row);
       if (r.error) throw r.error;
     },
@@ -269,23 +264,25 @@ function Services() {
       <div className="flex items-center justify-between"><h1 className="text-2xl font-black">Serviços</h1><Button className="bg-brand text-primary-foreground" onClick={() => setEdit(blank)}><Plus /> Novo</Button></div>
       {edit && (
         <form className="grid gap-3 rounded-xl border border-primary bg-card p-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); save.mutate(edit); }}>
-          <div className="space-y-1"><Label>Nome</Label><Input required value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></div>
-          <div className="space-y-1"><Label>Categoria</Label><Input value={edit.category} onChange={(e) => setEdit({ ...edit, category: e.target.value })} /></div>
-          <div className="space-y-1"><Label>Preço (R$)</Label><Input type="number" step="0.01" min="0" value={edit.price} onChange={(e) => setEdit({ ...edit, price: Number(e.target.value) })} /></div>
-          <div className="space-y-1"><Label>Duração (min)</Label><Input type="number" min="5" value={edit.duration_min} onChange={(e) => setEdit({ ...edit, duration_min: Number(e.target.value) })} /></div>
+          <div className="space-y-1"><Label htmlFor="service-name">Nome</Label><Input id="service-name" aria-label="Nome do serviço" maxLength={120} required value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></div>
+          <div className="space-y-1"><Label>Categoria</Label><Input aria-label="Categoria" value={edit.category} onChange={(e) => setEdit({ ...edit, category: e.target.value })} /></div>
+          <div className="space-y-1"><Label>Preço (R$)</Label><Input aria-label="Preço (R$)" type="number" step="0.01" min="0" value={edit.price} onChange={(e) => setEdit({ ...edit, price: Number(e.target.value) })} /></div>
+          <div className="space-y-1"><Label>Duração (min)</Label><Input aria-label="Duração (min)" type="number" min="5" value={edit.duration_min} onChange={(e) => setEdit({ ...edit, duration_min: Number(e.target.value) })} /></div>
           <div className="space-y-1"><Label>Veículo</Label><select className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={edit.vehicle_type} onChange={(e) => setEdit({ ...edit, vehicle_type: e.target.value })}><option value="both">Carro e moto</option><option value="car">Carro</option><option value="moto">Moto</option></select></div>
           <div className="space-y-1"><Label>URL da imagem</Label><Input value={edit.image_url ?? ""} onChange={(e) => setEdit({ ...edit, image_url: e.target.value || null })} /></div>
           <div className="space-y-1 sm:col-span-2"><Label>Descrição</Label><Textarea value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} /></div>
           <label className="flex items-center gap-2 text-sm"><Switch checked={edit.is_addon} onCheckedChange={(v) => setEdit({ ...edit, is_addon: v })} /> É adicional</label>
+          <label className="flex items-center gap-2 text-sm"><Switch checked={edit.verified} onCheckedChange={(v) => setEdit({ ...edit, verified: v })} /> Preço e duração aprovados</label>
           <label className="flex items-center gap-2 text-sm"><Switch checked={edit.active} onCheckedChange={(v) => setEdit({ ...edit, active: v })} /> Ativo</label>
           <div className="flex gap-2 sm:col-span-2"><Button type="submit" className="bg-brand text-primary-foreground">Salvar</Button><Button type="button" variant="outline" onClick={() => setEdit(undefined)}>Cancelar</Button></div>
         </form>
       )}
+      {save.isError && <p role="alert" className="text-destructive">Não foi possível salvar. Confira os campos.</p>}
       <div className="grid gap-3 md:grid-cols-2">
         {data.map((s) => (
           <div key={s.id} className={`rounded-xl border border-border bg-card p-4 ${s.active ? "" : "opacity-50"}`}>
             <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-              <div className="min-w-0"><p className="truncate font-bold">{s.is_addon ? "+ " : ""}{s.name}</p><p className="text-xs text-muted-foreground">{s.category} · {s.vehicle_type === "both" ? "Carro e moto" : s.vehicle_type === "car" ? "Carro" : "Moto"} · {s.duration_min} min</p></div>
+              <div className="min-w-0"><p className="truncate font-bold">{s.is_addon ? "+ " : ""}{s.name}</p>{!s.verified && <p className="text-xs text-destructive">Exemplo — precisa de aprovação</p>}<p className="text-xs text-muted-foreground">{s.category} · {s.vehicle_type === "both" ? "Carro e moto" : s.vehicle_type === "car" ? "Carro" : "Moto"} · {s.duration_min} min</p></div>
               <p className="font-bold text-primary">{brl(Number(s.price))}</p>
             </div>
             <div className="mt-3 flex gap-2">
