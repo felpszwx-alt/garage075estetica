@@ -29,6 +29,13 @@
       "when": 1796953383726,
       "tag": "0003_atomic_booking_final",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797041764658,
+      "tag": "0004_payments_and_gallery",
+      "breakpoints": true
     }
   ]
 }

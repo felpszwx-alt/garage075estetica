@@ -1,9 +1,13 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { saveService } from "@/lib/admin.functions";
 import { useState } from "react";
 import { z } from "zod";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import { CalendarDays, LayoutDashboard, LogOut, Settings, Wrench, Camera, Loader2, Trash2, Plus } from "lucide-react";
+import { AppointmentMoney, Reschedule, People, Financial, Gallery } from "@/components/admin-extra";
+import { Agenda, BusinessSettings } from "@/components/admin-settings";
 import { useAuth } from "@/hooks/auth-context";
 import { serviceSchema } from "@/lib/booking.schemas";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,7 +20,7 @@ import { STATUSES, brl, statusLabel } from "@/lib/slots";
 import logo from "@/assets/garage075-logo.png.asset.json";
 
 export const Route = createFileRoute("/admin")({
-  validateSearch: z.object({ tab: z.string().optional() }),
+  validateSearch: z.object({ tab: z.string().optional(), q: z.string().optional(), date: z.string().optional(), view: z.string().optional(), from: z.string().optional(), to: z.string().optional(), vehicle: z.string().optional(), service: z.string().optional() }),
   head: () => ({
     meta: [
       { title: "Painel — GARAGE075" },
@@ -82,6 +86,12 @@ function Login() {
 
 const TABS = [
   { k: "dashboard", l: "Dashboard", I: LayoutDashboard },
+  { k: "agenda", l: "Agenda", I: CalendarDays },
+  { k: "clientes", l: "Clientes", I: LayoutDashboard },
+  { k: "veiculos", l: "Veículos", I: LayoutDashboard },
+  { k: "prestados", l: "Serviços prestados", I: Wrench },
+  { k: "galeria", l: "Galeria de fotos", I: Camera },
+  { k: "analises", l: "Análises", I: LayoutDashboard },
   { k: "agendamentos", l: "Agendamentos", I: CalendarDays },
   { k: "servicos", l: "Serviços", I: Wrench },
   { k: "config", l: "Configurações", I: Settings },
@@ -104,6 +114,12 @@ function Panel() {
       </aside>
       <main className="min-w-0 p-4 md:p-8">
         {tab === "dashboard" && <Dashboard />}
+        {tab === "agenda" && <Agenda />}
+        {tab === "clientes" && <People />}
+        {tab === "veiculos" && <People vehicles />}
+        {tab === "prestados" && <Gallery completed />}
+        {tab === "galeria" && <Gallery />}
+        {tab === "analises" && <Financial />}
         {tab === "agendamentos" && <Appointments />}
         {tab === "servicos" && <Services />}
         {tab === "config" && <Config />}
@@ -136,13 +152,13 @@ function Dashboard() {
     ["Agendamentos hoje", todays.length],
     ["Em andamento", valid.filter((a) => ["iniciado", "andamento", "aguardando_finalizacao"].includes(a.status)).length],
     ["Finalizados", valid.filter(done).length],
-    ["Faturamento do dia", brl(todays.filter(done).reduce((s, a) => s + Number(a.total), 0))],
-    ["Faturamento do mês", brl(valid.filter((a) => done(a) && spDate(a.start_at).startsWith(month)).reduce((s, a) => s + Number(a.total), 0))],
+    ["Faturamento do dia", brl(valid.filter(a => done(a) && spDate(a.finished_at ?? a.start_at) === today).reduce((s, a) => s + Number(a.total), 0))],
+    ["Faturamento do mês", brl(valid.filter((a) => done(a) && spDate(a.finished_at ?? a.start_at).startsWith(month)).reduce((s, a) => s + Number(a.total), 0))],
     ["Carros atendidos", valid.filter((a) => done(a) && a.vehicle_type === "car").length],
     ["Motos atendidas", valid.filter((a) => done(a) && a.vehicle_type === "moto").length],
   ] as const;
   const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(Date.now() - (6 - i) * 86400000).toISOString(); const k = spDate(d);
-    return { dia: k.slice(8) + "/" + k.slice(5, 7), valor: valid.filter((a) => done(a) && spDate(a.start_at) === k).reduce((s, a) => s + Number(a.total), 0) }; });
+    return { dia: k.slice(8) + "/" + k.slice(5, 7), valor: valid.filter((a) => done(a) && spDate(a.finished_at ?? a.start_at) === k).reduce((s, a) => s + Number(a.total), 0) }; });
   const upcoming = valid.filter((a) => new Date(a.start_at) > new Date() && a.status === "agendado").reverse().slice(0, 5);
   return (
     <div className="space-y-6">
@@ -162,7 +178,10 @@ function Dashboard() {
 function Appointments() {
   const qc = useQueryClient();
   const { data = [], isLoading } = useAppointments();
-  const [filter, setFilter] = useState(""); const [open, setOpen] = useState<string>();
+  const { q: filter = "" } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const setFilter = (q: string) => navigate({ to: ".", search: (prev) => ({ ...prev, q }) });
+  const [open, setOpen] = useState<string>();
   const setStatus = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: string }) => {
       
@@ -174,7 +193,8 @@ function Appointments() {
   const list = data.filter((a) => !filter || `${a.code} ${a.customer_name} ${a.plate} ${a.phone}`.toLowerCase().includes(filter.toLowerCase()));
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-black">Agendamentos</h1><Input className="max-w-xs" placeholder="Buscar código, nome, placa..." value={filter} onChange={(e) => setFilter(e.target.value)} /></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-black">Agendamentos</h1><Input className="max-w-xs" placeholder="Buscar código, nome, placa..." value={filter} onChange={(e) => setFilter(e.target.value)} /><Link to="/agendar" className="rounded-md bg-brand px-4 py-2 text-sm font-semibold text-primary-foreground">Novo agendamento</Link></div>
+      {setStatus.isError && <p role="alert" className="text-destructive">Não foi possível alterar o status.</p>}
       {isLoading && <Loader2 className="animate-spin text-primary" />}
       {list.map((a) => (
         <div key={a.id} className="rounded-xl border border-border bg-card p-4">
@@ -183,7 +203,7 @@ function Appointments() {
               <p className="font-semibold"><span className="font-mono text-primary">{a.code}</span> · {a.customer_name} · {a.phone}</p>
               <p className="truncate text-sm text-muted-foreground">{dt(a.start_at)} · {a.vehicle_type === "car" ? "Carro" : "Moto"} {a.brand} {a.model} {a.plate} · {brl(Number(a.total))}</p>
             </button>
-            <select value={a.status} onChange={(e) => setStatus.mutate({ id: a.id, status: e.target.value })} className="rounded-md border border-input bg-background px-3 py-2 text-sm">
+            <select aria-label={`Status ${a.code}`} value={a.status} onChange={(e) => (e.target.value !== "cancelado" || confirm("Cancelar este agendamento?")) && setStatus.mutate({ id: a.id, status: e.target.value })} className="rounded-md border border-input bg-background px-3 py-2 text-sm">
               {STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
             </select>
           </div>
@@ -197,6 +217,8 @@ function Appointments() {
               <ul>{a.appointment_items.map((i) => <li key={i.name} className="flex justify-between"><span>{i.is_addon ? "+ " : ""}{i.name}</span><span>{brl(Number(i.price))}</span></li>)}</ul>
               {a.notes && <p className="text-muted-foreground">Obs.: {a.notes}</p>}
               <p className="text-muted-foreground">Status atual: {statusLabel(a.status)}</p>
+              <Reschedule id={a.id} start={a.start_at} duration={a.duration_min} />
+              <AppointmentMoney id={a.id} />
               <Photos appointmentId={a.id} />
             </div>
           )}
@@ -207,7 +229,7 @@ function Appointments() {
 }
 
 function Photos({ appointmentId }: { appointmentId: string }) {
-  const qc = useQueryClient(); const [caption, setCaption] = useState(""); const [busy, setBusy] = useState(false);
+  const qc = useQueryClient(); const [caption, setCaption] = useState(""); const [photoError, setPhotoError] = useState(""); const [busy, setBusy] = useState(false);
   const photos = useQuery({
     queryKey: ["photos", appointmentId],
     queryFn: async () => {
@@ -218,11 +240,14 @@ function Photos({ appointmentId }: { appointmentId: string }) {
     },
   });
   async function upload(files: FileList | null) {
-    if (!files?.length) return; setBusy(true);
+    if (!files?.length) return; setBusy(true); setPhotoError("");
     for (const f of Array.from(files)) {
+      if (!f.type.startsWith("image/") || f.size > 10*1024*1024) { setPhotoError("Use imagens de até 10 MB."); continue; }
       const path = `${appointmentId}/${Date.now()}-${f.name.replace(/[^\w.]/g, "_")}`;
       const up = await supabase.storage.from("vehicle-photos").upload(path, f);
-      if (!up.error) await supabase.from("appointment_photos").insert({ appointment_id: appointmentId, path, caption });
+      if (up.error) { setPhotoError("Não foi possível enviar a foto."); continue; }
+      const saved = await supabase.from("appointment_photos").insert({ appointment_id: appointmentId, path, caption });
+      if(saved.error) { await supabase.storage.from("vehicle-photos").remove([path]); setPhotoError("Não foi possível salvar a foto."); }
     }
     setBusy(false); setCaption(""); qc.invalidateQueries({ queryKey: ["photos", appointmentId] });
   }
@@ -236,6 +261,7 @@ function Photos({ appointmentId }: { appointmentId: string }) {
           <input type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={(e) => upload(e.target.files)} />
         </label>
       </div>
+      {photoError && <p role="alert" className="text-destructive">{photoError}</p>}
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">{photos.data?.map((p) => <img key={p.id} src={p.url} alt={p.caption} className="aspect-square rounded-md object-cover" />)}</div>
     </div>
   );
@@ -245,13 +271,13 @@ type Svc = { id?: string; name: string; category: string; description: string; p
 const blank: Svc = { name: "", category: "Geral", description: "", price: 0, duration_min: 60, vehicle_type: "both", image_url: null, is_addon: false, active: true, verified: true };
 
 function Services() {
+  const saveFn = useServerFn(saveService);
   const qc = useQueryClient(); const [edit, setEdit] = useState<Svc>();
   const { data = [] } = useQuery({ queryKey: ["admin-services"], queryFn: async () => (await supabase.from("services").select("*").order("is_addon").order("category").order("name")).data ?? [] });
   const save = useMutation({
     mutationFn: async (s: Svc) => {
-      const { id, ...row } = serviceSchema.parse(s);
-      const r = id ? await supabase.from("services").update(row).eq("id", id) : await supabase.from("services").insert(row);
-      if (r.error) throw r.error;
+      const parsed = serviceSchema.parse(s);
+      await saveFn({ data: parsed });
     },
     onSuccess: () => { setEdit(undefined); qc.invalidateQueries({ queryKey: ["admin-services"] }); qc.invalidateQueries({ queryKey: ["catalog"] }); },
   });
@@ -308,10 +334,11 @@ function Config() {
   return (
     <div className="space-y-8">
       <h1 className="text-2xl font-black">Configurações</h1>
+      <BusinessSettings />
       <section className="rounded-xl border border-border bg-card p-4">
         <p className="mb-3 font-semibold">Horário de funcionamento</p>
         {hours.data?.map((h) => (
-          <div key={h.weekday} className="grid grid-cols-[110px_auto_1fr_1fr] items-center gap-3 border-b border-border py-2 last:border-0">
+          <div key={h.weekday} className="grid grid-cols-[1fr_auto] sm:grid-cols-[110px_auto_1fr_1fr] items-center gap-3 border-b border-border py-2 last:border-0">
             <span className="text-sm">{DAYS[h.weekday]}</span>
             <Switch checked={h.is_open} onCheckedChange={async (v) => { await supabase.from("business_hours").update({ is_open: v }).eq("weekday", h.weekday); inv(); }} />
             <Input type="time" defaultValue={h.open_time.slice(0, 5)} onBlur={async (e) => { await supabase.from("business_hours").update({ open_time: e.target.value }).eq("weekday", h.weekday); inv(); }} />

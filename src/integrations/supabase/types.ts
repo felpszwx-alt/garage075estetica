@@ -110,6 +110,7 @@ export type Database = {
           created_at: string
           id: string
           path: string
+          published: boolean
         }
         ComputedFields: never
         Insert: {
@@ -118,6 +119,7 @@ export type Database = {
           created_at?: string
           id?: string
           path: string
+          published?: boolean
         }
         Update: {
           appointment_id?: string
@@ -125,6 +127,7 @@ export type Database = {
           created_at?: string
           id?: string
           path?: string
+          published?: boolean
         }
         Relationships: [
           {
@@ -323,6 +326,39 @@ export type Database = {
           phone?: string
         }
         Relationships: []
+      }
+      payments: {
+        Row: {
+          appointment_id: string
+          id: string
+          method: string
+          paid_at: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          appointment_id: string
+          id?: string
+          method?: string
+          paid_at?: string | null
+          status?: string
+        }
+        Update: {
+          appointment_id?: string
+          id?: string
+          method?: string
+          paid_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payments_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: true
+            referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       price_adjustments: {
         Row: {

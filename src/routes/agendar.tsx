@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery, useSuspenseQuery, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
 import { format } from "date-fns";
@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { getPublicCatalog, getSlots, createBooking } from "@/lib/booking.functions";
+import { bookingSchema } from "@/lib/booking.schemas";
 import { brl } from "@/lib/slots";
 
 const catalogQuery = queryOptions({ queryKey: ["catalog"], queryFn: () => getPublicCatalog() });
@@ -43,9 +44,11 @@ function Agendar() {
   const [date, setDate] = useState<Date>();
   const [time, setTime] = useState<string>();
   const [err, setErr] = useState<string>();
-  const [sending, setSending] = useState(false);
+
   const [done, setDone] = useState<string>();
   const book = useServerFn(createBooking);
+  const booking = useMutation({ mutationFn: book });
+  const sending = booking.isPending;
   const slotsFn = useServerFn(getSlots);
 
   const avail = cat.services.filter((s) => s.vehicle_type === "both" || s.vehicle_type === f.vehicle_type);
@@ -68,7 +71,7 @@ function Agendar() {
   const grouped = main.reduce<Record<string, typeof main>>((acc, s) => { (acc[s.category] ??= []).push(s); return acc; }, {});
 
   const canNext = [
-    f.customer_name.trim().length >= 2 && f.phone.replace(/\D/g, "").length >= 10 && f.brand && f.model,
+    f.customer_name.trim().length >= 2 && f.phone.replace(/\D/g, "").length >= 10 && f.phone.replace(/\D/g, "").length <= 15 && f.brand.trim() && f.model.trim() && (!f.email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)),
     chosen.some((s) => !s.is_addon),
     true,
     !!date && !!time,
@@ -78,9 +81,10 @@ function Agendar() {
 
   async function confirm() {
     if (!date || !time) return;
-    setSending(true); setErr(undefined);
-    const r = await book({ data: { ...f, date: dateStr, time, service_ids: selected } }).catch(() => ({ ok: false as const, error: "Erro de conexão" }));
-    setSending(false);
+    setErr(undefined);
+    const parsed = bookingSchema.safeParse({ ...f, date: dateStr, time, service_ids: selected });
+    if (!parsed.success) { setErr(parsed.error.issues[0]?.message ?? "Confira os dados"); return; }
+    const r = await booking.mutateAsync({ data: parsed.data }).catch(() => ({ ok: false as const, error: "Erro de conexão" }));
     if (r.ok) setDone(r.code);
     else { setErr(r.error); if (/indispon|passado/i.test(r.error)) { setTime(undefined); setStep(3); slots.refetch(); } }
   }
@@ -92,7 +96,7 @@ function Agendar() {
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-brand shadow-glow"><Check className="h-8 w-8 text-primary-foreground" /></div>
           <h1 className="mt-6 text-3xl font-black">Agendamento confirmado!</h1>
           <p className="mt-2 text-muted-foreground">Guarde seu código de acompanhamento:</p>
-          <p className="mt-4 rounded-xl border border-primary bg-card py-4 font-mono text-3xl font-bold tracking-widest text-primary">{done}</p>
+          <p className="mt-4 rounded-xl border border-primary bg-card py-4 break-all font-mono text-lg font-bold tracking-wide text-primary">{done}</p>
           <div className="mt-6 space-y-1 text-sm text-muted-foreground">
             <p>{date && format(date, "EEEE, dd 'de' MMMM", { locale: ptBR })} às {time}</p>
             <p>{f.brand} {f.model} — {brl(total)}</p>
@@ -147,7 +151,7 @@ function Agendar() {
                   <div className="grid gap-3 sm:grid-cols-2">{list.map((s) => <ServiceCard key={s.id} s={s} on={selected.includes(s.id)} toggle={() => toggle(s.id)} />)}</div>
                 </div>
               ))}
-              {main.length === 0 && <p className="text-muted-foreground">Nenhum serviço disponível para este veículo.</p>}
+              {main.length === 0 && <p className="text-muted-foreground">O catálogo deste veículo está sendo atualizado. Volte em breve.</p>}
             </div>
           )}
 
@@ -161,7 +165,7 @@ function Agendar() {
           {step === 3 && (
             <div className="grid gap-6 md:grid-cols-[auto_1fr]">
               <Calendar mode="single" selected={date} onSelect={(d) => { setDate(d); setTime(undefined); }} locale={ptBR}
-                disabled={(d) => { const t = new Date(); t.setHours(0, 0, 0, 0); return d < t || closedDays.has(d.getDay()) || cat.blocked.includes(format(d, "yyyy-MM-dd")); }}
+                disabled={(d) => { const t = new Date(); t.setHours(0, 0, 0, 0); return d > new Date(t.getTime() + (cat.settings?.max_advance_days ?? 60) * 86400000) || d < t || closedDays.has(d.getDay()) || cat.blocked.includes(format(d, "yyyy-MM-dd")); }}
                 className="pointer-events-auto rounded-xl border border-border p-3" />
               <div>
                 <p className="mb-3 flex items-center gap-2 text-sm text-muted-foreground"><Clock className="h-4 w-4" /> Duração total: <b className="text-foreground">{fmtDur(duration)}</b></p>
@@ -197,7 +201,7 @@ function Agendar() {
               {f.notes && <Row k="Observações" v={f.notes} />}
             </div>
           )}
-          {err && <p className="mt-4 rounded-md bg-destructive/15 p-3 text-sm text-destructive">{err}</p>}
+          {err && <p role="alert" className="mt-4 rounded-md bg-destructive/15 p-3 text-sm text-destructive">{err}</p>}
         </div>
 
         <div className="mt-4 flex items-center justify-between gap-3">
@@ -217,7 +221,7 @@ function Agendar() {
 const fmtDur = (m: number) => `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, "0") : ""}`;
 
 function Field({ label, v, on, placeholder }: { label: string; v: string; on: (v: string) => void; placeholder?: string }) {
-  return <div className="space-y-1.5"><Label>{label}</Label><Input value={v} onChange={(e) => on(e.target.value)} placeholder={placeholder ?? ""} aria-label={label} /></div>;
+  return <div className="space-y-1.5"><Label>{label}</Label><Input maxLength={label === "Telefone/WhatsApp" ? 20 : label === "E-mail (opcional)" ? 255 : label === "Nome completo" ? 120 : 60} value={v} onChange={(e) => on(e.target.value)} placeholder={placeholder ?? ""} aria-label={label} /></div>;
 }
 function Row({ k, v }: { k: string; v: string }) {
   return <div className="flex justify-between gap-4"><span className="text-muted-foreground">{k}</span><span className="text-right">{v}</span></div>;
