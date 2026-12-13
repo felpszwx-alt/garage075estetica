@@ -365,8 +365,8 @@ function Photos({ appointmentId }: { appointmentId: string }) {
       <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-center">
         <Input className="min-h-11 w-full sm:max-w-xs" placeholder="Descrição (opcional)" value={caption} onChange={(e) => setCaption(e.target.value)} />
         <label className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-brand px-3 py-2 text-primary-foreground sm:w-auto">
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />} Tirar / enviar fotos
-          <input type="file" accept="image/*" capture="environment" multiple disabled={busy} className="hidden" onChange={(e) => { upload(e.target.files); e.currentTarget.value = ""; }} />
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />} Selecionar da galeria / enviar PNG
+          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple disabled={busy} className="hidden" onChange={(e) => { upload(e.target.files); e.currentTarget.value = ""; }} />
         </label>
       </div>
       <label className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground">
