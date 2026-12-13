@@ -301,20 +301,20 @@ function Appointments() {
               {STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
             </select>
           </div>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {a.status === "agendado" || a.status === "aguardando" ? <Button size="sm" onClick={() => setStatus.mutate({ id: a.id, status: "iniciado" })}>Iniciar</Button> : null}
-            {["iniciado", "andamento", "aguardando_finalizacao"].includes(a.status) && <Button size="sm" onClick={() => setStatus.mutate({ id: a.id, status: "finalizado" })}>Finalizar</Button>}
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
+            {a.status === "agendado" || a.status === "aguardando" ? <Button className="min-h-11 w-full sm:w-auto" size="sm" onClick={() => setStatus.mutate({ id: a.id, status: "iniciado" })}>Iniciar</Button> : null}
+            {["iniciado", "andamento", "aguardando_finalizacao"].includes(a.status) && <Button className="min-h-11 w-full sm:w-auto" size="sm" onClick={() => setStatus.mutate({ id: a.id, status: "finalizado" })}>Finalizar</Button>}
             {a.status === "finalizado" && (
               <>
-                <a href={customerCompletionWhatsApp(a)} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center justify-center rounded-md bg-[#25D366] px-3 text-sm font-semibold text-white hover:bg-[#1fb95a]">
+                <a href={customerCompletionWhatsApp(a)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-[#25D366] px-3 text-sm font-semibold text-white hover:bg-[#1fb95a] sm:w-auto">
                   Avisar cliente no WhatsApp
                 </a>
-                <Button size="sm" variant="outline" onClick={() => setStatus.mutate({ id: a.id, status: "entregue" })}>Marcar entregue</Button>
+                <Button className="min-h-11 w-full sm:w-auto" size="sm" variant="outline" onClick={() => setStatus.mutate({ id: a.id, status: "entregue" })}>Marcar entregue</Button>
               </>
             )}
           </div>
           {open === a.id && (
-            <div className="mt-4 space-y-3 border-t border-border pt-4 text-sm">
+            <div className="mt-4 min-w-0 space-y-4 border-t border-border pt-4 text-sm">
               <ul>{a.appointment_items.map((i) => <li key={i.name} className="flex justify-between"><span>{i.is_addon ? "+ " : ""}{i.name}</span><span>{brl(Number(i.price))}</span></li>)}</ul>
               {a.notes && <p className="text-muted-foreground">Obs.: {a.notes}</p>}
               <p className="text-muted-foreground">Status atual: {statusLabel(a.status)}</p>
@@ -362,14 +362,14 @@ function Photos({ appointmentId }: { appointmentId: string }) {
   return (
     <div className="space-y-3">
       <p className="font-semibold">Fotos do veículo durante o serviço</p>
-      <div className="flex flex-wrap items-center gap-2">
-        <Input className="max-w-xs" placeholder="Descrição (opcional)" value={caption} onChange={(e) => setCaption(e.target.value)} />
-        <label className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-brand px-3 py-2 text-primary-foreground">
+      <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-center">
+        <Input className="min-h-11 w-full sm:max-w-xs" placeholder="Descrição (opcional)" value={caption} onChange={(e) => setCaption(e.target.value)} />
+        <label className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-brand px-3 py-2 text-primary-foreground sm:w-auto">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />} Tirar / enviar fotos
           <input type="file" accept="image/*" capture="environment" multiple disabled={busy} className="hidden" onChange={(e) => { upload(e.target.files); e.currentTarget.value = ""; }} />
         </label>
       </div>
-      <label className="flex items-center gap-2 text-sm text-muted-foreground">
+      <label className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground">
         <Switch checked={publishForCustomer} onCheckedChange={setPublishForCustomer} />
         Disponibilizar estas fotos para o cliente salvar
       </label>
