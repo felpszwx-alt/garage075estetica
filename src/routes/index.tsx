@@ -79,7 +79,7 @@ function Index() {
             <div key={s.name} className="group rounded-xl border border-border bg-card p-6 transition-all hover:-translate-y-1 hover:border-primary hover:shadow-glow">
               <Sparkles className="h-10 w-10 text-primary transition-transform group-hover:scale-110" />
               <h3 className="mt-4 text-lg font-bold">{s.name}</h3>
-              <p className="mt-2 text-sm text-muted-foreground">{s.description}</p><p className="mt-4 font-bold text-primary">{brl(s.price)} · {s.duration_min} min</p>
+              <p className="mt-2 text-sm text-muted-foreground">{s.description}</p>
             </div>
           ))}
         </div>
