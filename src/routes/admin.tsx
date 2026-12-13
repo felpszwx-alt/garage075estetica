@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { saveService, inviteAdministrator } from "@/lib/admin.functions";
+import { saveService, inviteAdministrator, listAdministrators, removeAdministrator } from "@/lib/admin.functions";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
@@ -51,6 +51,10 @@ function Admin() {
 
 function Administrators() {
   const invite = useServerFn(inviteAdministrator);
+  const list = useServerFn(listAdministrators);
+  const remove = useServerFn(removeAdministrator);
+  const qc = useQueryClient();
+  const admins = useQuery({ queryKey: ["administrators"], queryFn: () => list() });
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; error?: boolean }>();
@@ -60,19 +64,30 @@ function Administrators() {
     setMessage(undefined);
     try {
       const result = await invite({ data: { email } });
-      setMessage({ text: result.invited ? "Convite enviado para " + result.email + ". A pessoa deverá aceitar o convite e definir sua senha para acessar o painel." : "A conta " + result.email + " já existia e agora recebeu acesso administrativo." });
+      setMessage({ text: result.invited ? "Convite enviado para " + result.email + "." : "A conta " + result.email + " recebeu acesso administrativo." });
       setEmail("");
+      await qc.invalidateQueries({ queryKey: ["administrators"] });
     } catch (error) {
       setMessage({ text: error instanceof Error ? error.message : "Não foi possível cadastrar o administrador.", error: true });
     } finally {
       setBusy(false);
     }
   }
+  async function revoke(userId: string, address: string) {
+    if (!confirm("Revogar imediatamente o acesso administrativo de " + address + "? A conta continuará existindo, mas perderá acesso ao painel.")) return;
+    try {
+      await remove({ data: { userId } });
+      setMessage({ text: "Acesso administrativo revogado." });
+      await qc.invalidateQueries({ queryKey: ["administrators"] });
+    } catch (error) {
+      setMessage({ text: error instanceof Error ? error.message : "Não foi possível revogar o acesso.", error: true });
+    }
+  }
   return (
     <section className="mx-auto max-w-2xl space-y-5">
       <div>
-        <h1 className="text-2xl font-black">Cadastrar administradores</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Convide pessoas de confiança para acessar o painel administrativo da GARAGE075.</p>
+        <h1 className="text-2xl font-black">Administradores</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Cadastre e revogue o acesso de pessoas autorizadas ao painel da GARAGE075.</p>
       </div>
       <form onSubmit={submit} className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6">
         <div className="space-y-1.5">
@@ -80,7 +95,7 @@ function Administrators() {
           <Input id="admin-email" type="email" autoComplete="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nome@exemplo.com" className="min-h-12" />
         </div>
         <div className="rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">
-          Um convite será enviado por e-mail. Após aceitar e criar a senha, a pessoa poderá entrar em <strong className="text-foreground">/admin</strong>. O acesso administrativo será concedido automaticamente.
+          Convites ficam limitados ao domínio do administrador atual. Para liberar outros domínios, configure ADMIN_INVITE_ALLOWED_DOMAINS no servidor.
         </div>
         {message && <p role="status" className={message.error ? "rounded-lg bg-destructive/10 p-3 text-sm text-destructive" : "rounded-lg bg-primary/10 p-3 text-sm text-foreground"}>{message.text}</p>}
         <Button type="submit" disabled={busy || !email.trim()} className="min-h-12 w-full bg-brand text-primary-foreground">
@@ -88,11 +103,21 @@ function Administrators() {
           Enviar convite de administrador
         </Button>
       </form>
-      <p className="text-xs text-muted-foreground">Por segurança, somente administradores já autorizados podem enviar novos convites.</p>
+      <div className="space-y-3 rounded-xl border border-border bg-card p-4 sm:p-6">
+        <h2 className="font-bold">Administradores com acesso</h2>
+        {admins.isLoading && <p className="text-sm text-muted-foreground">Carregando...</p>}
+        {admins.error && <p className="text-sm text-destructive">Não foi possível carregar a lista de administradores.</p>}
+        {(admins.data ?? []).map((admin) => (
+          <div key={admin.userId} className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+            <div className="min-w-0"><p className="break-all text-sm font-semibold">{admin.email}</p><p className="text-xs text-muted-foreground">Acesso administrativo ativo</p></div>
+            <Button type="button" size="sm" variant="destructive" className="min-h-10" onClick={() => revoke(admin.userId, admin.email)}>Revogar acesso</Button>
+          </div>
+        ))}
+        {!admins.isLoading && !(admins.data?.length) && <p className="text-sm text-muted-foreground">Nenhum administrador encontrado.</p>}
+      </div>
     </section>
   );
 }
-
 function Center({ children }: { children: React.ReactNode }) {
   return <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background p-4">{children}</div>;
 }
