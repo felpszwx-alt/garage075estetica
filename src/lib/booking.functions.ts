@@ -91,8 +91,8 @@ export const trackAppointment = createServerFn({ method: "GET" })
       if (ph?.length) {
         const storage = db.storage.from("vehicle-photos");
         const [view, download] = await Promise.all([
-          storage.createSignedUrls(ph.map((p) => p.path), 7 * 24 * 60 * 60),
-          storage.createSignedUrls(ph.map((p) => p.path), 7 * 24 * 60 * 60, { download: true }),
+          storage.createSignedUrls(ph.map((p) => p.path), 60),
+          storage.createSignedUrls(ph.map((p) => p.path), 60, { download: true }),
         ]);
         photos = (view.data ?? []).map((s, i) => ({
           url: s.signedUrl ?? "",
@@ -119,6 +119,6 @@ export const getGallery = createServerFn({ method: "GET" }).handler(async () => 
   const { data, error } = await db.from("appointment_photos").select("path,caption,appointments!inner(status)").eq("published",true).in("appointments.status",["finalizado","entregue"]).order("created_at",{ascending:false}).limit(12);
   if(error) throw new Error("Não foi possível carregar a galeria");
   if(!data?.length) return [];
-  const {data:signed}=await db.storage.from("vehicle-photos").createSignedUrls(data.map(p=>p.path),3600);
+  const {data:signed}=await db.storage.from("vehicle-photos").createSignedUrls(data.map(p=>p.path),60;
   return data.map((p,i)=>({caption:p.caption,url:signed?.[i]?.signedUrl??""})).filter(p=>p.url);
 });
