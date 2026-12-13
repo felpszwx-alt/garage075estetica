@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { saveService } from "@/lib/admin.functions";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { z } from "zod";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import { CalendarDays, LayoutDashboard, LogOut, Settings, Wrench, Camera, Loader2, Trash2, Plus } from "lucide-react";
@@ -101,6 +101,54 @@ function Panel() {
   const { signOut } = useAuth();
   const { tab = "dashboard" } = Route.useSearch();
   const nav = Route.useNavigate();
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [alertsEnabled, setAlertsEnabled] = useState(false);
+  const [newBooking, setNewBooking] = useState<{ id: string; name: string; phone: string; code: string } | null>(null);
+
+  useEffect(() => {
+    const channel = supabase
+      .channel("admin-new-appointments")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "appointments" }, (payload) => {
+        const a = payload.new as { id: string; customer_name?: string; phone?: string; code?: string };
+        setNewBooking({ id: a.id, name: a.customer_name ?? "Novo cliente", phone: a.phone ?? "", code: a.code ?? "" });
+        if (soundEnabled) {
+          try {
+            const audio = new AudioContext();
+            const playTone = (at: number, frequency: number) => {
+              const oscillator = audio.createOscillator();
+              const gain = audio.createGain();
+              oscillator.type = "sine";
+              oscillator.frequency.value = frequency;
+              gain.gain.setValueAtTime(0.0001, audio.currentTime + at);
+              gain.gain.exponentialRampToValueAtTime(0.22, audio.currentTime + at + 0.02);
+              gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + at + 0.28);
+              oscillator.connect(gain); gain.connect(audio.destination);
+              oscillator.start(audio.currentTime + at); oscillator.stop(audio.currentTime + at + 0.3);
+            };
+            playTone(0, 880); playTone(0.32, 1175);
+            window.setTimeout(() => void audio.close(), 900);
+          } catch { /* áudio pode estar bloqueado pelo navegador */ }
+        }
+        if (alertsEnabled && "Notification" in window && Notification.permission === "granted") {
+          const notice = new Notification("Novo agendamento — GARAGE075", {
+            body: `${a.customer_name ?? "Cliente"} · ${a.code ?? "Novo agendamento"}`,
+            tag: a.id,
+          });
+          notice.onclick = () => { window.focus(); notice.close(); };
+        }
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [soundEnabled, alertsEnabled]);
+
+  async function enableBookingAlerts() {
+    setSoundEnabled(true);
+    if ("Notification" in window) {
+      const permission = Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission;
+      setAlertsEnabled(permission === "granted");
+    }
+  }
+
   return (
     <div className="min-h-screen bg-background md:grid md:grid-cols-[220px_1fr]">
       <aside className="border-b border-sidebar-border bg-sidebar p-3 md:min-h-screen md:border-r md:border-b-0">
@@ -113,6 +161,24 @@ function Panel() {
         </nav>
       </aside>
       <main className="min-w-0 p-4 md:p-8">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3">
+          <div>
+            <p className="text-sm font-semibold">Alertas de novos agendamentos</p>
+            <p className="text-xs text-muted-foreground">{soundEnabled ? "Som ativado" : "Ative para receber aviso sonoro"} · {alertsEnabled ? "Notificações do navegador ativadas" : "Notificações do navegador desativadas"}</p>
+          </div>
+          <Button size="sm" variant={soundEnabled ? "outline" : "default"} onClick={enableBookingAlerts}>
+            {soundEnabled ? "Permitir notificações" : "Ativar som e notificações"}
+          </Button>
+        </div>
+        {newBooking && (
+          <div role="status" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary bg-primary/10 p-4">
+            <div><p className="font-bold">Novo agendamento recebido!</p><p className="text-sm">{newBooking.name} · {newBooking.phone} · {newBooking.code}</p></div>
+            <div className="flex gap-2">
+              <Button size="sm" onClick={() => { setNewBooking(null); nav({ to: ".", search: { tab: "agendamentos" } }); }}>Ver agendamentos</Button>
+              <Button size="sm" variant="outline" onClick={() => setNewBooking(null)}>Fechar</Button>
+            </div>
+          </div>
+        )}
         {tab === "dashboard" && <Dashboard />}
         {tab === "agenda" && <Agenda />}
         {tab === "clientes" && <People />}
