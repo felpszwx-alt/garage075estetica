@@ -99,7 +99,15 @@ function Acompanhe() {
               <div>
                 <h2 className="mb-3 text-xl font-bold">Fotos do seu veículo</h2>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  {r.data.photos.map((p) => <figure key={p.url}><img src={p.url} alt={p.caption || "Foto do veículo"} loading="lazy" className="aspect-square w-full rounded-xl object-cover" />{p.caption && <figcaption className="mt-1 text-xs text-muted-foreground">{p.caption}</figcaption>}</figure>)}
+                  {r.data.photos.map((p) => (
+                    <figure key={p.url} className="space-y-2">
+                      <a href={p.url} target="_blank" rel="noreferrer" aria-label="Abrir foto em tamanho original">
+                        <img src={p.url} alt={p.caption || "Foto do veículo"} loading="lazy" className="aspect-square w-full rounded-xl object-cover" />
+                      </a>
+                      {p.caption && <figcaption className="text-xs text-muted-foreground">{p.caption}</figcaption>}
+                      {p.downloadUrl && <a href={p.downloadUrl} className="inline-flex rounded-md border border-border px-3 py-2 text-xs font-semibold hover:border-primary">Salvar foto</a>}
+                    </figure>
+                  ))}
                 </div>
               </div>
             )}
