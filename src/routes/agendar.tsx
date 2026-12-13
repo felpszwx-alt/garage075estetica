@@ -110,12 +110,12 @@ function Agendar() {
 
   return (
     <div className="min-h-screen bg-background"><SiteHeader />
-      <div className="mx-auto max-w-3xl px-4 py-10">
-        <h1 className="text-3xl font-black"><span className="text-chrome">Agendamento online</span></h1>
+      <div className="mx-auto max-w-3xl px-3 py-6 sm:px-4 sm:py-10">
+        <h1 className="text-2xl font-black sm:text-3xl"><span className="text-chrome">Agendamento online</span></h1>
         <div className="mt-6 flex gap-1">{STEPS.map((s, i) => <div key={s} className={`h-1.5 flex-1 rounded-full ${i <= step ? "bg-brand" : "bg-muted"}`} />)}</div>
         <p className="mt-2 text-sm text-muted-foreground">Etapa {step + 1} de {STEPS.length} — <span className="text-foreground">{STEPS[step]}</span></p>
 
-        <div className="mt-8 rounded-2xl border border-border bg-card p-6">
+        <div className="mt-5 rounded-2xl border border-border bg-card p-4 shadow-sm sm:mt-8 sm:p-6">
           {step === 0 && (
             <div className="space-y-5">
               <input name="website" aria-hidden="true" tabIndex={-1} autoComplete="off" className="hidden" value={trap} onChange={e=>setTrap(e.target.value)} />
@@ -203,13 +203,13 @@ function Agendar() {
           {err && <p role="alert" className="mt-4 rounded-md bg-destructive/15 p-3 text-sm text-destructive">{err}</p>}
         </div>
 
-        <div className="mt-4 flex items-center justify-between gap-3">
-          <Button variant="outline" disabled={step === 0} onClick={() => setStep(step - 1)}><ChevronLeft /> Voltar</Button>
+        <div className="sticky bottom-0 z-20 -mx-3 mt-4 flex items-center justify-between gap-2 border-t border-border bg-background/95 px-3 py-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0">
+          <Button className="min-h-11 flex-1 sm:flex-none" variant="outline" disabled={step === 0} onClick={() => setStep(step - 1)}><ChevronLeft /> Voltar</Button>
           <span className="text-sm text-muted-foreground">{brl(total)}</span>
           {step < 5 ? (
-            <Button className="bg-brand text-primary-foreground" disabled={!canNext} onClick={() => setStep(step + 1)}>Próximo <ChevronRight /></Button>
+            <Button className="min-h-11 flex-1 bg-brand text-primary-foreground sm:flex-none" disabled={!canNext} onClick={() => setStep(step + 1)}>Próximo <ChevronRight /></Button>
           ) : (
-            <Button className="bg-brand text-primary-foreground shadow-glow" disabled={sending} onClick={confirm}>{sending && <Loader2 className="animate-spin" />} CONFIRMAR AGENDAMENTO</Button>
+            <Button className="min-h-11 flex-1 bg-brand text-primary-foreground shadow-glow sm:flex-none" disabled={sending} onClick={confirm}>{sending && <Loader2 className="animate-spin" />} CONFIRMAR AGENDAMENTO</Button>
           )}
         </div>
       </div>
@@ -228,8 +228,8 @@ function Row({ k, v }: { k: string; v: string }) {
 type Svc = { id: string; name: string; description: string; price: number; duration_min: number; image_url: string | null };
 function ServiceCard({ s, on, toggle }: { s: Svc; on: boolean; toggle: () => void }) {
   return (
-    <button type="button" onClick={toggle} className={`overflow-hidden rounded-xl border text-left transition-all hover:-translate-y-0.5 ${on ? "border-primary shadow-glow" : "border-border hover:border-primary/50"}`}>
-      {s.image_url && <img src={s.image_url} alt={s.name} loading="lazy" className="h-28 w-full object-cover" />}
+    <button type="button" onClick={toggle} className={`min-h-40 w-full overflow-hidden rounded-xl border text-left transition-all active:scale-[0.99] ${on ? "border-primary shadow-glow" : "border-border hover:border-primary/50"}`}>
+      {s.image_url && <img src={s.image_url} alt={s.name} loading="lazy" className="h-32 w-full object-cover sm:h-28" />}
       <div className="p-4">
         <div className="flex items-start justify-between gap-2"><h4 className="font-bold">{s.name}</h4>{on && <Check className="h-5 w-5 shrink-0 text-primary" />}</div>
         <p className="mt-1 text-xs text-muted-foreground">{s.description}</p>
