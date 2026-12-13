@@ -40,7 +40,12 @@ function Admin() {
   const isAdmin = useQuery({
     queryKey: ["isAdmin", user?.id],
     enabled: !!user,
-    queryFn: async () => (await supabase.from("user_roles").select("role").eq("role", "admin").maybeSingle()).data != null,
+    queryFn: async () => {
+      if (!user?.id) return false;
+      const { data, error } = await supabase.rpc("has_role", { _user_id: user.id, _role: "admin" });
+      if (error) throw error;
+      return data === true;
+    },
   });
   if (!ready) return <Center><Loader2 className="animate-spin text-primary" /></Center>;
   if (!user) return <Login />;
