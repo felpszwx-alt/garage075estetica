@@ -229,40 +229,59 @@ function Appointments() {
 }
 
 function Photos({ appointmentId }: { appointmentId: string }) {
-  const qc = useQueryClient(); const [caption, setCaption] = useState(""); const [photoError, setPhotoError] = useState(""); const [busy, setBusy] = useState(false);
+  const qc = useQueryClient();
+  const [caption, setCaption] = useState("");
+  const [photoError, setPhotoError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [publishForCustomer, setPublishForCustomer] = useState(true);
   const photos = useQuery({
     queryKey: ["photos", appointmentId],
     queryFn: async () => {
-      const { data } = await supabase.from("appointment_photos").select("*").eq("appointment_id", appointmentId);
+      const { data, error } = await supabase.from("appointment_photos").select("*").eq("appointment_id", appointmentId).order("created_at", { ascending: true });
+      if (error) throw error;
       if (!data?.length) return [];
-      const { data: s } = await supabase.storage.from("vehicle-photos").createSignedUrls(data.map((p) => p.path), 3600);
-      return data.map((p, i) => ({ ...p, url: s?.[i]?.signedUrl ?? "" }));
+      const { data: signed } = await supabase.storage.from("vehicle-photos").createSignedUrls(data.map((p) => p.path), 3600);
+      return data.map((p, i) => ({ ...p, url: signed?.[i]?.signedUrl ?? "" }));
     },
   });
   async function upload(files: FileList | null) {
-    if (!files?.length) return; setBusy(true); setPhotoError("");
+    if (!files?.length) return;
+    setBusy(true); setPhotoError("");
     for (const f of Array.from(files)) {
-      if (!f.type.startsWith("image/") || f.size > 10*1024*1024) { setPhotoError("Use imagens de até 10 MB."); continue; }
-      const path = `${appointmentId}/${Date.now()}-${f.name.replace(/[^\w.]/g, "_")}`;
+      if (!f.type.startsWith("image/") || f.size > 10 * 1024 * 1024) { setPhotoError("Use imagens de até 10 MB."); continue; }
+      const path = `${appointmentId}/${Date.now()}-${f.name.replace(/[^\\w.]/g, "_")}`;
       const up = await supabase.storage.from("vehicle-photos").upload(path, f);
       if (up.error) { setPhotoError("Não foi possível enviar a foto."); continue; }
-      const saved = await supabase.from("appointment_photos").insert({ appointment_id: appointmentId, path, caption });
-      if(saved.error) { await supabase.storage.from("vehicle-photos").remove([path]); setPhotoError("Não foi possível salvar a foto."); }
+      const saved = await supabase.from("appointment_photos").insert({ appointment_id: appointmentId, path, caption, published: publishForCustomer });
+      if (saved.error) { await supabase.storage.from("vehicle-photos").remove([path]); setPhotoError("Não foi possível salvar a foto."); }
     }
-    setBusy(false); setCaption(""); qc.invalidateQueries({ queryKey: ["photos", appointmentId] });
+    setBusy(false); setCaption("");
+    qc.invalidateQueries({ queryKey: ["photos", appointmentId] });
   }
   return (
-    <div className="space-y-2">
-      <p className="font-semibold">Fotos do veículo</p>
+    <div className="space-y-3">
+      <p className="font-semibold">Fotos do veículo durante o serviço</p>
       <div className="flex flex-wrap items-center gap-2">
         <Input className="max-w-xs" placeholder="Descrição (opcional)" value={caption} onChange={(e) => setCaption(e.target.value)} />
         <label className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-brand px-3 py-2 text-primary-foreground">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />} Tirar / enviar fotos
-          <input type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={(e) => upload(e.target.files)} />
+          <input type="file" accept="image/*" capture="environment" multiple disabled={busy} className="hidden" onChange={(e) => { upload(e.target.files); e.currentTarget.value = ""; }} />
         </label>
       </div>
+      <label className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Switch checked={publishForCustomer} onCheckedChange={setPublishForCustomer} />
+        Disponibilizar estas fotos para o cliente salvar
+      </label>
       {photoError && <p role="alert" className="text-destructive">{photoError}</p>}
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">{photos.data?.map((p) => <img key={p.id} src={p.url} alt={p.caption} className="aspect-square rounded-md object-cover" />)}</div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {photos.data?.map((p) => (
+          <div key={p.id} className="space-y-1">
+            <img src={p.url} alt={p.caption || "Foto do veículo"} className="aspect-square w-full rounded-md object-cover" />
+            {p.caption && <p className="text-xs text-muted-foreground">{p.caption}</p>}
+            <p className="text-xs">{p.published ? "Visível para o cliente" : "Somente administração"}</p>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
