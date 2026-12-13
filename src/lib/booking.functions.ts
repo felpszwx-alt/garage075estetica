@@ -12,7 +12,7 @@ export const getPublicCatalog = createServerFn({ method: "GET" }).handler(async 
     db.from("business_hours").select("*").order("weekday"),
     db.from("blocked_dates").select("date"),
     // app_settings contains private contact details; read only this public setting server-side.
-    supabaseAdmin.from("app_settings").select("max_advance_days").eq("id", 1).single(),
+    supabaseAdmin.from("app_settings").select("max_advance_days,message_template").eq("id", 1).single(),
   ]);
   if (s.error || h.error || b.error || settings.error) throw new Error("Não foi possível carregar os serviços");
   return {
