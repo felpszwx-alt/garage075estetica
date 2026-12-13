@@ -138,8 +138,8 @@ const TABS = [
   { k: "analises", l: "Análises", I: LayoutDashboard },
   { k: "agendamentos", l: "Agendamentos", I: CalendarDays },
   { k: "servicos", l: "Serviços", I: Wrench },
-  { k: "config", l: "Configurações", I: Settings },
   { k: "administradores", l: "Administradores", I: ShieldCheck },
+  { k: "config", l: "Configurações", I: Settings },
 ];
 
 function Panel() {
