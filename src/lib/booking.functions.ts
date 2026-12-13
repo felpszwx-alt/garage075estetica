@@ -5,12 +5,14 @@ import { bookingSchema } from "./booking.schemas";
 
 export const getPublicCatalog = createServerFn({ method: "GET" }).handler(async () => {
   const { publicDb } = await import("./booking.server");
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const db = publicDb();
   const [s, h, b, settings] = await Promise.all([
     db.from("services").select("id,name,category,description,price,duration_min,vehicle_type,image_url,is_addon").eq("active", true).eq("verified", true).order("category").order("name"),
     db.from("business_hours").select("*").order("weekday"),
     db.from("blocked_dates").select("date"),
-    db.from("app_settings").select("max_advance_days").eq("id", 1).single(),
+    // app_settings contains private contact details; read only this public setting server-side.
+    supabaseAdmin.from("app_settings").select("max_advance_days").eq("id", 1).single(),
   ]);
   if (s.error || h.error || b.error || settings.error) throw new Error("Não foi possível carregar os serviços");
   return {
@@ -22,7 +24,7 @@ export const getPublicCatalog = createServerFn({ method: "GET" }).handler(async 
 });
 
 export const getSlots = createServerFn({ method: "GET" })
-  .inputValidator((d) => z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), durationMin: z.number().int().min(1).max(1440) }).parse(d))
+  .inputValidator((d) => z.object({ date: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/), durationMin: z.number().int().min(1).max(1440) }).parse(d))
   .handler(async ({ data }) => {
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const weekday = new Date(`${data.date}T12:00:00-03:00`).getUTCDay();
@@ -67,7 +69,7 @@ export const createBooking = createServerFn({ method: "POST" })
     if (!row) return { ok: false as const, error: "Falha ao agendar" };
     if (!data.trap) {
       const { notifyOwner } = await import("@lovable.dev/email-js");
-      await notifyOwner({ subject: "GARAGE075 — novo agendamento", text: `Novo agendamento ${row.code}\n${data.customer_name}\nTelefone: ${data.phone}\nVeículo: ${data.brand} ${data.model}\nData: ${data.date} às ${data.time}`, ...(data.email ? { replyTo: data.email } : {}) }, { apiKey: process.env["LOVABLE_API_KEY"], idempotencyKey: `booking-${row.id}` });
+      await notifyOwner({ subject: "GARAGE075 — novo agendamento", text: `Novo agendamento ${row.code}\\n${data.customer_name}\\nTelefone: ${data.phone}\\nVeículo: ${data.brand} ${data.model}\\nData: ${data.date} às ${data.time}`, ...(data.email ? { replyTo: data.email } : {}) }, { apiKey: process.env["LOVABLE_API_KEY"], idempotencyKey: `booking-${row.id}` });
     }
     return { ok: true as const, code: row.code };
   });
