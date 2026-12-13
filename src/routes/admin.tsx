@@ -150,32 +150,32 @@ function Panel() {
   }
 
   return (
-    <div className="min-h-screen bg-background md:grid md:grid-cols-[220px_1fr]">
-      <aside className="border-b border-sidebar-border bg-sidebar p-3 md:min-h-screen md:border-r md:border-b-0">
-        <div className="mb-4 flex items-center gap-2 px-2"><img src={logo.url} alt="" className="h-9 w-9 rounded" /><span className="font-black text-chrome">GARAGE075</span></div>
-        <nav className="flex gap-1 overflow-x-auto md:flex-col">
+    <div className="min-h-screen overflow-x-hidden bg-background md:grid md:grid-cols-[220px_1fr]">
+      <aside className="sticky top-0 z-40 border-b border-sidebar-border bg-sidebar/95 p-3 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-sidebar/90 md:static md:min-h-screen md:border-r md:border-b-0 md:shadow-none">
+        <div className="mb-3 flex items-center justify-between gap-2 px-1 sm:px-2 md:mb-4"><img src={logo.url} alt="" className="h-9 w-9 rounded" /><span className="font-black text-chrome">GARAGE075</span></div>
+        <nav aria-label="Navegação administrativa" className="-mx-1 flex snap-x gap-1 overflow-x-auto overscroll-x-contain pb-1 md:mx-0 md:flex-col md:overflow-visible md:pb-0">
           {TABS.map(({ k, l, I }) => (
-            <button key={k} onClick={() => nav({ to: ".", search: { tab: k } })} className={`flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors ${tab === k ? "bg-brand text-primary-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent"}`}><I className="h-4 w-4" /> {l}</button>
+            <button key={k} onClick={() => nav({ to: ".", search: { tab: k } })} className={`flex min-h-11 shrink-0 snap-start items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm transition-colors ${tab === k ? "bg-brand text-primary-foreground shadow-sm" : "text-sidebar-foreground hover:bg-sidebar-accent"}`}><I className="h-4 w-4" /> {l}</button>
           ))}
-          <button onClick={() => signOut()} className="flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-sidebar-accent"><LogOut className="h-4 w-4" /> Sair</button>
+          <button onClick={() => signOut()} className="flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-muted-foreground hover:bg-sidebar-accent"><LogOut className="h-4 w-4" /> Sair</button>
         </nav>
       </aside>
-      <main className="min-w-0 p-4 md:p-8">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3">
+      <main className="min-w-0 px-3 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-4 sm:px-5 md:p-8">
+        <div className="mb-4 grid gap-3 rounded-xl border border-border bg-card p-3 sm:flex sm:items-center sm:justify-between sm:p-4 md:mb-5">
           <div>
             <p className="text-sm font-semibold">Alertas de novos agendamentos</p>
             <p className="text-xs text-muted-foreground">{soundEnabled ? "Som ativado" : "Ative para receber aviso sonoro"} · {alertsEnabled ? "Notificações do navegador ativadas" : "Notificações do navegador desativadas"}</p>
           </div>
-          <Button size="sm" variant={soundEnabled ? "outline" : "default"} onClick={enableBookingAlerts}>
+          <Button className="min-h-11 w-full sm:w-auto" size="sm" variant={soundEnabled ? "outline" : "default"} onClick={enableBookingAlerts}>
             {soundEnabled ? "Permitir notificações" : "Ativar som e notificações"}
           </Button>
         </div>
         {newBooking && (
-          <div role="status" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary bg-primary/10 p-4">
+          <div role="status" className="mb-5 grid gap-3 rounded-xl border border-primary bg-primary/10 p-3 sm:flex sm:items-center sm:justify-between sm:p-4">
             <div><p className="font-bold">Novo agendamento recebido!</p><p className="text-sm">{newBooking.name} · {newBooking.phone} · {newBooking.code}</p></div>
-            <div className="flex gap-2">
-              <Button size="sm" onClick={() => { setNewBooking(null); nav({ to: ".", search: { tab: "agendamentos" } }); }}>Ver agendamentos</Button>
-              <Button size="sm" variant="outline" onClick={() => setNewBooking(null)}>Fechar</Button>
+            <div className="grid grid-cols-2 gap-2 sm:flex">
+              <Button className="min-h-11" size="sm" onClick={() => { setNewBooking(null); nav({ to: ".", search: { tab: "agendamentos" } }); }}>Ver agendamentos</Button>
+              <Button className="min-h-11" size="sm" variant="outline" onClick={() => setNewBooking(null)}>Fechar</Button>
             </div>
           </div>
         )}
@@ -287,7 +287,7 @@ function Appointments() {
   const list = data.filter((a) => !filter || `${a.code} ${a.customer_name} ${a.plate} ${a.phone}`.toLowerCase().includes(filter.toLowerCase()));
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-black">Agendamentos</h1><Input className="max-w-xs" placeholder="Buscar código, nome, placa..." value={filter} onChange={(e) => setFilter(e.target.value)} /><Link to="/agendar" className="rounded-md bg-brand px-4 py-2 text-sm font-semibold text-primary-foreground">Novo agendamento</Link></div>
+      <div className="grid gap-3 sm:flex sm:flex-wrap sm:items-center sm:justify-between"><h1 className="text-2xl font-black">Agendamentos</h1><Input className="min-h-11 w-full sm:max-w-xs" placeholder="Buscar código, nome, placa..." value={filter} onChange={(e) => setFilter(e.target.value)} /><Link to="/agendar" className="inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-4 py-2 text-sm font-semibold text-primary-foreground">Novo agendamento</Link></div>
       {setStatus.isError && <p role="alert" className="text-destructive">Não foi possível alterar o status.</p>}
       {isLoading && <Loader2 className="animate-spin text-primary" />}
       {list.map((a) => (
@@ -297,7 +297,7 @@ function Appointments() {
               <p className="font-semibold"><span className="font-mono text-primary">{a.code}</span> · {a.customer_name} · {a.phone}</p>
               <p className="truncate text-sm text-muted-foreground">{dt(a.start_at)} · {a.vehicle_type === "car" ? "Carro" : "Moto"} {a.brand} {a.model} {a.plate} · {brl(Number(a.total))}</p>
             </button>
-            <select aria-label={`Status ${a.code}`} value={a.status} onChange={(e) => (e.target.value !== "cancelado" || confirm("Cancelar este agendamento?")) && setStatus.mutate({ id: a.id, status: e.target.value })} className="rounded-md border border-input bg-background px-3 py-2 text-sm">
+            <select aria-label={`Status ${a.code}`} value={a.status} onChange={(e) => (e.target.value !== "cancelado" || confirm("Cancelar este agendamento?")) && setStatus.mutate({ id: a.id, status: e.target.value })} className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm sm:w-auto">
               {STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
             </select>
           </div>
