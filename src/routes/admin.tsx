@@ -60,7 +60,7 @@ function Administrators() {
     setMessage(undefined);
     try {
       const result = await invite({ data: { email } });
-      setMessage({ text: "Convite enviado para " + result.email + ". A pessoa deverá aceitar o convite e definir sua senha para acessar o painel." });
+      setMessage({ text: result.invited ? "Convite enviado para " + result.email + ". A pessoa deverá aceitar o convite e definir sua senha para acessar o painel." : "A conta " + result.email + " já existia e agora recebeu acesso administrativo." });
       setEmail("");
     } catch (error) {
       setMessage({ text: error instanceof Error ? error.message : "Não foi possível cadastrar o administrador.", error: true });
