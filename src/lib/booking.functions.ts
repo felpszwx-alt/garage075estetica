@@ -92,7 +92,7 @@ export const trackAppointment = createServerFn({ method: "GET" })
         const storage = db.storage.from("vehicle-photos");
         const [view, download] = await Promise.all([
           storage.createSignedUrls(ph.map((p) => p.path), 60),
-          storage.createSignedUrls(ph.map((p) => p.path), 300, { download: true }),
+          storage.createSignedUrls(ph.map((p) => p.path), 60, { download: true }),
         ]);
         photos = (view.data ?? []).map((s, i) => ({
           url: s.signedUrl ?? "",
