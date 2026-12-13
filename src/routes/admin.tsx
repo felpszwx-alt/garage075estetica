@@ -457,40 +457,62 @@ function Services() {
     mutationFn: async (id: string) => { const r = await supabase.from("services").delete().eq("id", id); if (r.error) throw r.error; },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-services"] }),
   });
+  const groups = [
+    { key: "car" as const, title: "Serviços para carros", description: "Serviços disponíveis para veículos de quatro rodas.", items: data.filter((s) => s.vehicle_type === "car") },
+    { key: "moto" as const, title: "Serviços para motos", description: "Serviços específicos para motocicletas.", items: data.filter((s) => s.vehicle_type === "moto") },
+    { key: "both" as const, title: "Serviços para carros e motos", description: "Serviços compartilhados entre as duas categorias.", items: data.filter((s) => s.vehicle_type === "both") },
+  ];
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between"><h1 className="text-2xl font-black">Serviços</h1><Button className="bg-brand text-primary-foreground" onClick={() => setEdit(blank)}><Plus /> Novo</Button></div>
+    <div className="space-y-6">
+      <div className="space-y-3">
+        <h1 className="text-2xl font-black">Serviços</h1>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Button className="min-h-12 w-full bg-brand text-primary-foreground" onClick={() => setEdit({ ...blank, vehicle_type: "car" })}><Plus className="mr-2 h-4 w-4" /> Novo serviço para carro</Button>
+          <Button className="min-h-12 w-full bg-brand text-primary-foreground" onClick={() => setEdit({ ...blank, vehicle_type: "moto" })}><Plus className="mr-2 h-4 w-4" /> Novo serviço para moto</Button>
+        </div>
+      </div>
       {edit && (
         <form className="grid gap-3 rounded-xl border border-primary bg-card p-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); save.mutate(edit); }}>
           <div className="space-y-1"><Label htmlFor="service-name">Nome</Label><Input id="service-name" aria-label="Nome do serviço" maxLength={120} required value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></div>
           <div className="space-y-1"><Label>Categoria</Label><Input aria-label="Categoria" value={edit.category} onChange={(e) => setEdit({ ...edit, category: e.target.value })} /></div>
           <div className="space-y-1"><Label>Preço (R$)</Label><Input aria-label="Preço (R$)" type="number" step="0.01" min="0" value={edit.price} onChange={(e) => setEdit({ ...edit, price: Number(e.target.value) })} /></div>
           <div className="space-y-1"><Label>Duração (min)</Label><Input aria-label="Duração (min)" type="number" min="5" value={edit.duration_min} onChange={(e) => setEdit({ ...edit, duration_min: Number(e.target.value) })} /></div>
-          <div className="space-y-1"><Label>Veículo</Label><select className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={edit.vehicle_type} onChange={(e) => setEdit({ ...edit, vehicle_type: e.target.value })}><option value="both">Carro e moto</option><option value="car">Carro</option><option value="moto">Moto</option></select></div>
+          <div className="space-y-1"><Label>Veículo</Label><select className="w-full min-h-11 rounded-md border border-input bg-background px-3 py-2 text-sm" value={edit.vehicle_type} onChange={(e) => setEdit({ ...edit, vehicle_type: e.target.value })}><option value="car">Somente carro</option><option value="moto">Somente moto</option><option value="both">Carro e moto</option></select></div>
           <div className="space-y-1"><Label>URL da imagem</Label><Input value={edit.image_url ?? ""} onChange={(e) => setEdit({ ...edit, image_url: e.target.value || null })} /></div>
           <div className="space-y-1 sm:col-span-2"><Label>Descrição</Label><Textarea value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} /></div>
           <label className="flex items-center gap-2 text-sm"><Switch checked={edit.is_addon} onCheckedChange={(v) => setEdit({ ...edit, is_addon: v })} /> É adicional</label>
           <label className="flex items-center gap-2 text-sm"><Switch checked={edit.verified} onCheckedChange={(v) => setEdit({ ...edit, verified: v })} /> Preço e duração aprovados</label>
           <label className="flex items-center gap-2 text-sm"><Switch checked={edit.active} onCheckedChange={(v) => setEdit({ ...edit, active: v })} /> Ativo</label>
-          <div className="flex gap-2 sm:col-span-2"><Button type="submit" className="bg-brand text-primary-foreground">Salvar</Button><Button type="button" variant="outline" onClick={() => setEdit(undefined)}>Cancelar</Button></div>
+          <div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row"><Button type="submit" disabled={save.isPending} className="min-h-11 bg-brand text-primary-foreground">Salvar serviço</Button><Button type="button" variant="outline" className="min-h-11" onClick={() => setEdit(undefined)}>Cancelar</Button></div>
         </form>
       )}
       {save.isError && <p role="alert" className="text-destructive">Não foi possível salvar. Confira os campos.</p>}
-      <div className="grid gap-3 md:grid-cols-2">
-        {data.map((s) => (
-          <div key={s.id} className={`rounded-xl border border-border bg-card p-4 ${s.active ? "" : "opacity-50"}`}>
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-              <div className="min-w-0"><p className="truncate font-bold">{s.is_addon ? "+ " : ""}{s.name}</p>{!s.verified && <p className="text-xs text-destructive">Exemplo — precisa de aprovação</p>}<p className="text-xs text-muted-foreground">{s.category} · {s.vehicle_type === "both" ? "Carro e moto" : s.vehicle_type === "car" ? "Carro" : "Moto"} · {s.duration_min} min</p></div>
-              <p className="font-bold text-primary">{brl(Number(s.price))}</p>
-            </div>
-            <div className="mt-3 flex gap-2">
-              <Button size="sm" variant="outline" onClick={() => setEdit({ ...s, price: Number(s.price) })}>Editar</Button>
-              <Button size="sm" variant="outline" onClick={() => save.mutate({ ...s, price: Number(s.price), active: !s.active })}>{s.active ? "Desativar" : "Ativar"}</Button>
-              <Button size="sm" variant="ghost" aria-label="Excluir" onClick={() => confirm("Excluir serviço?") && del.mutate(s.id)}><Trash2 className="h-4 w-4" /></Button>
-            </div>
+      {del.isError && <p role="alert" className="text-destructive">Não foi possível excluir o serviço.</p>}
+      {groups.map((group) => (
+        <section key={group.key} className="space-y-3 rounded-xl border border-border bg-card/40 p-3 sm:p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div><h2 className="text-lg font-bold">{group.title}</h2><p className="text-xs text-muted-foreground">{group.description}</p></div>
+            <span className="rounded-full bg-muted px-3 py-1 text-xs font-semibold">{group.items.length} serviço(s)</span>
           </div>
-        ))}
-      </div>
+          {group.items.length === 0 ? <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">Nenhum serviço cadastrado nesta categoria.</p> : (
+            <div className="grid gap-3 md:grid-cols-2">
+              {group.items.map((s) => (
+                <div key={s.id} className={`rounded-xl border border-border bg-card p-4 ${s.active ? "" : "opacity-50"}`}>
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+                    <div className="min-w-0"><p className="truncate font-bold">{s.is_addon ? "+ " : ""}{s.name}</p>{!s.verified && <p className="text-xs text-destructive">Exemplo — precisa de aprovação</p>}<p className="text-xs text-muted-foreground">{s.category} · {s.duration_min} min · {s.active ? "Ativo" : "Inativo"}</p></div>
+                    <p className="font-bold text-primary">{brl(Number(s.price))}</p>
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-2 sm:flex">
+                    <Button className="min-h-10" size="sm" variant="outline" onClick={() => setEdit({ ...s, price: Number(s.price) })}>Editar</Button>
+                    <Button className="min-h-10" size="sm" variant="outline" onClick={() => save.mutate({ ...s, price: Number(s.price), active: !s.active })}>{s.active ? "Desativar" : "Ativar"}</Button>
+                    <Button className="min-h-10" size="sm" variant="ghost" aria-label={`Excluir ${s.name}`} onClick={() => confirm("Excluir serviço?") && del.mutate(s.id)}><Trash2 className="h-4 w-4" /></Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      ))}
     </div>
   );
 }
