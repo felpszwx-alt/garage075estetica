@@ -17,8 +17,12 @@ export function AppointmentMoney({ id }: { id: string }) {
  }});
  const [msg,setMsg]=useState("");
  const adjust=useMutation({mutationFn:async()=>{
-  z.object({value:z.number().positive().max(999999),reason:z.string().trim().min(2).max(500)}).parse({value,reason});
-  const r=await supabase.from("price_adjustments").insert({appointment_id:id,kind,value,amount:0,reason});if(r.error)throw r.error;
+  const parsed=z.object({kind:z.enum(["fixed","percent","discount"]),value:z.number().positive().max(999999),reason:z.string().trim().min(2).max(500)}).parse({kind,value,reason});
+  if(!info.data) throw new Error("Dados financeiros ainda não carregados.");
+  const currentTotal=info.data.base+info.data.adjustments.reduce((sum,a)=>sum+Number(a.amount),0);
+  const amount=adjustmentAmount(info.data.base,parsed.kind,parsed.value);
+  if(amount<0&&Math.abs(amount)>currentTotal) throw new Error("O desconto não pode superar o total atual.");
+  const r=await supabase.from("price_adjustments").insert({appointment_id:id,kind:parsed.kind,value:parsed.value,amount,reason:parsed.reason});if(r.error)throw r.error;
  },onSuccess:()=>{setReason("");setValue(0);qc.invalidateQueries({queryKey:["money",id]});qc.invalidateQueries({queryKey:["admin-appts"]});},onError:()=>setMsg("Confira o valor e o motivo. O desconto não pode superar o total.")});
  const payment=useMutation({mutationFn:async(p:{method:string;status:string})=>{const r=await supabase.from("payments").upsert({appointment_id:id,...p,paid_at:p.status==="pago"?new Date().toISOString():null},{onConflict:"appointment_id"});if(r.error)throw r.error;},onSuccess:()=>qc.invalidateQueries({queryKey:["money",id]})});
  return <section className="space-y-3 rounded-xl border border-border p-3">
