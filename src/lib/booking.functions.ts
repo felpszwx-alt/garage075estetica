@@ -10,7 +10,7 @@ export const getPublicCatalog = createServerFn({ method: "GET" }).handler(async 
     db.from("services").select("id,name,category,description,price,duration_min,vehicle_type,image_url,is_addon").eq("active", true).eq("verified", true).order("category").order("name"),
     db.from("business_hours").select("*").order("weekday"),
     db.from("blocked_dates").select("date"),
-    db.from("app_settings").select("*").eq("id", 1).single(),
+    db.from("app_settings").select("max_advance_days").eq("id", 1).single(),
   ]);
   if (s.error || h.error || b.error || settings.error) throw new Error("Não foi possível carregar os serviços");
   return {
