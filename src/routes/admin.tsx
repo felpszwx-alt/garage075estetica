@@ -387,7 +387,7 @@ function Photos({ appointmentId }: { appointmentId: string }) {
       const { data, error } = await supabase.from("appointment_photos").select("*").eq("appointment_id", appointmentId).order("created_at", { ascending: true });
       if (error) throw error;
       if (!data?.length) return [];
-      const { data: signed } = await supabase.storage.from("vehicle-photos").createSignedUrls(data.map((p) => p.path), 300);
+      const { data: signed } = await supabase.storage.from("vehicle-photos").createSignedUrls(data.map((p) => p.path), 60);
       return data.map((p, i) => ({ ...p, url: signed?.[i]?.signedUrl ?? "" }));
     },
   });
