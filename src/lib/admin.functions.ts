@@ -24,6 +24,21 @@ export const inviteAdministrator = createServerFn({ method: "POST" })
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const email = data.email.toLowerCase();
+
+  // Convites ficam limitados a domínios previamente autorizados no servidor.
+  // Sem configuração explícita, somente o mesmo domínio do administrador que convida.
+  const { data: callerResult, error: callerLookupError } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+  const callerEmail = callerResult.user?.email?.toLowerCase() ?? "";
+  const callerDomain = callerEmail.split("@")[1] ?? "";
+  if (callerLookupError || !callerDomain) throw new Error("Não foi possível validar o domínio do administrador.");
+  const configuredDomains = (process.env["ADMIN_INVITE_ALLOWED_DOMAINS"] ?? "")
+    .split(",").map((domain) => domain.trim().toLowerCase()).filter(Boolean);
+  const allowedDomains = configuredDomains.length ? configuredDomains : [callerDomain];
+  const targetDomain = email.split("@")[1] ?? "";
+  if (!allowedDomains.includes(targetDomain)) {
+    throw new Error("Este domínio não está autorizado para convites administrativos.");
+  }
+
   const { data: users, error: usersError } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
   if (usersError) throw new Error("Não foi possível verificar se este e-mail já possui cadastro.");
 
