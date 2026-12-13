@@ -5,7 +5,7 @@ export const bookingSchema = z.object({
   phone: z.string().transform((s) => s.replace(/\D/g, "")).pipe(z.string().regex(/^\d{10,15}$/, "Informe um telefone válido")),
   email: z.string().trim().email("E-mail inválido").max(255).or(z.literal("")),
   vehicle_type: z.enum(["car", "moto"]),
-  brand: z.string().trim().min(1).max(60), model: z.string().trim().min(1).max(60),
+  brand: z.string().trim().max(60), model: z.string().trim().min(1).max(60),
   year: z.string().trim().max(10), color: z.string().trim().max(40), plate: z.string().trim().max(10),
   notes: z.string().trim().max(2000),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), time: z.string().regex(/^\d{2}:\d{2}$/),
