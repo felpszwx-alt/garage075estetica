@@ -1,11 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { saveService } from "@/lib/admin.functions";
+import { saveService, inviteAdministrator } from "@/lib/admin.functions";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
-import { CalendarDays, LayoutDashboard, LogOut, Settings, Wrench, Camera, Loader2, Trash2, Plus } from "lucide-react";
+import { CalendarDays, LayoutDashboard, LogOut, Settings, Wrench, Camera, Loader2, Trash2, Plus, ShieldCheck } from "lucide-react";
 import { AppointmentMoney, Reschedule, People, Financial, Gallery } from "@/components/admin-extra";
 import { Agenda, BusinessSettings } from "@/components/admin-settings";
 import { useAuth } from "@/hooks/auth-context";
@@ -40,13 +40,57 @@ function Admin() {
   const isAdmin = useQuery({
     queryKey: ["isAdmin", user?.id],
     enabled: !!user,
-    queryFn: async () => (await supabase.from("user_roles").select("role").eq("role", "admin").maybeSingle()).data != null,
+    queryFn: async () => (await supabase.from("user_roles").select("role").eq("user_id", user!.id).eq("role", "admin").maybeSingle()).data != null,
   });
   if (!ready) return <Center><Loader2 className="animate-spin text-primary" /></Center>;
   if (!user) return <Login />;
   if (isAdmin.isLoading) return <Center><Loader2 className="animate-spin text-primary" /></Center>;
   if (!isAdmin.data) return <Center><p>Sua conta não tem acesso de administrador.</p><Button variant="outline" onClick={() => signOut()}>Sair</Button></Center>;
   return <Panel />;
+}
+
+function Administrators() {
+  const invite = useServerFn(inviteAdministrator);
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ text: string; error?: boolean }>();
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setMessage(undefined);
+    try {
+      const result = await invite({ data: { email } });
+      setMessage({ text: "Convite enviado para " + result.email + ". A pessoa deverá aceitar o convite e definir sua senha para acessar o painel." });
+      setEmail("");
+    } catch (error) {
+      setMessage({ text: error instanceof Error ? error.message : "Não foi possível cadastrar o administrador.", error: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="mx-auto max-w-2xl space-y-5">
+      <div>
+        <h1 className="text-2xl font-black">Cadastrar administradores</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Convide pessoas de confiança para acessar o painel administrativo da GARAGE075.</p>
+      </div>
+      <form onSubmit={submit} className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6">
+        <div className="space-y-1.5">
+          <Label htmlFor="admin-email">E-mail do novo administrador</Label>
+          <Input id="admin-email" type="email" autoComplete="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nome@exemplo.com" className="min-h-12" />
+        </div>
+        <div className="rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">
+          Um convite será enviado por e-mail. Após aceitar e criar a senha, a pessoa poderá entrar em <strong className="text-foreground">/admin</strong>. O acesso administrativo será concedido automaticamente.
+        </div>
+        {message && <p role="status" className={message.error ? "rounded-lg bg-destructive/10 p-3 text-sm text-destructive" : "rounded-lg bg-primary/10 p-3 text-sm text-foreground"}>{message.text}</p>}
+        <Button type="submit" disabled={busy || !email.trim()} className="min-h-12 w-full bg-brand text-primary-foreground">
+          {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
+          Enviar convite de administrador
+        </Button>
+      </form>
+      <p className="text-xs text-muted-foreground">Por segurança, somente administradores já autorizados podem enviar novos convites.</p>
+    </section>
+  );
 }
 
 function Center({ children }: { children: React.ReactNode }) {
@@ -95,6 +139,7 @@ const TABS = [
   { k: "agendamentos", l: "Agendamentos", I: CalendarDays },
   { k: "servicos", l: "Serviços", I: Wrench },
   { k: "config", l: "Configurações", I: Settings },
+  { k: "administradores", l: "Administradores", I: ShieldCheck },
 ];
 
 function Panel() {
@@ -189,6 +234,7 @@ function Panel() {
         {tab === "agendamentos" && <Appointments />}
         {tab === "servicos" && <Services />}
         {tab === "config" && <Config />}
+        {tab === "administradores" && <Administrators />}
       </main>
     </div>
   );
