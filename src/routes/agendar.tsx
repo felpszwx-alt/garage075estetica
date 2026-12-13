@@ -45,6 +45,7 @@ function Agendar() {
   const [time, setTime] = useState<string>();
   const [err, setErr] = useState<string>();
 
+  const [trap, setTrap] = useState("");
   const [done, setDone] = useState<string>();
   const book = useServerFn(createBooking);
   const booking = useMutation({ mutationFn: book });
@@ -82,7 +83,7 @@ function Agendar() {
   async function confirm() {
     if (!date || !time) return;
     setErr(undefined);
-    const parsed = bookingSchema.safeParse({ ...f, date: dateStr, time, service_ids: selected });
+    const parsed = bookingSchema.safeParse({ ...f, trap, date: dateStr, time, service_ids: selected });
     if (!parsed.success) { setErr(parsed.error.issues[0]?.message ?? "Confira os dados"); return; }
     const r = await booking.mutateAsync({ data: parsed.data }).catch(() => ({ ok: false as const, error: "Erro de conexão" }));
     if (r.ok) setDone(r.code);
@@ -117,6 +118,7 @@ function Agendar() {
         <div className="mt-8 rounded-2xl border border-border bg-card p-6">
           {step === 0 && (
             <div className="space-y-5">
+              <input name="website" aria-hidden="true" tabIndex={-1} autoComplete="off" className="hidden" value={trap} onChange={e=>setTrap(e.target.value)} />
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Nome completo" v={f.customer_name} on={(v) => set("customer_name", v)} />
                 <Field label="Telefone/WhatsApp" v={f.phone} on={(v) => set("phone", v)} placeholder="(75) 99999-9999" />

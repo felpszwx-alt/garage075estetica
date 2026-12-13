@@ -16,3 +16,13 @@ describe("computeSlots", () => {
     expect(computeSlots({ ...base, capacity: 2, durationMin: 60, busy })).toContain("09:00");
   });
 });
+
+it("capacity considers the peak, not sequential overlapping appointments",()=>{
+ const busy=[{start:toInstant(base.date,"08:00"),end:toInstant(base.date,"09:00")},{start:toInstant(base.date,"09:00"),end:toInstant(base.date,"10:00")}];
+ expect(computeSlots({...base,capacity:2,durationMin:120,busy})).toContain("08:00");
+});
+it("buffers and lunch periods exclude unavailable slots",()=>{
+ const busy=[{start:toInstant(base.date,"08:00"),end:toInstant(base.date,"09:00")}];
+ expect(computeSlots({...base,bufferMin:30,durationMin:60,busy})).not.toContain("09:00");
+ expect(computeSlots({...base,durationMin:60,busy:[],pause:{start:toInstant(base.date,"10:00"),end:toInstant(base.date,"11:00")}})).not.toContain("10:00");
+});

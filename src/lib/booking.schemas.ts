@@ -1,5 +1,6 @@
 import { z } from "zod";
 export const bookingSchema = z.object({
+  trap: z.string().max(200).optional(),
   customer_name: z.string().trim().min(2, "Informe seu nome completo").max(120),
   phone: z.string().transform((s) => s.replace(/\D/g, "")).pipe(z.string().regex(/^\d{10,15}$/, "Informe um telefone válido")),
   email: z.string().trim().email("E-mail inválido").max(255).or(z.literal("")),

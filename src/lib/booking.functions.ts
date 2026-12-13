@@ -65,6 +65,10 @@ export const createBooking = createServerFn({ method: "POST" })
     }
     const row = res?.[0];
     if (!row) return { ok: false as const, error: "Falha ao agendar" };
+    if (!data.trap) {
+      const { notifyOwner } = await import("@lovable.dev/email-js");
+      await notifyOwner({ subject: "GARAGE075 — novo agendamento", text: `Novo agendamento ${row.code}\n${data.customer_name}\nTelefone: ${data.phone}\nVeículo: ${data.brand} ${data.model}\nData: ${data.date} às ${data.time}`, ...(data.email ? { replyTo: data.email } : {}) }, { apiKey: process.env["LOVABLE_API_KEY"], idempotencyKey: `booking-${row.id}` });
+    }
     return { ok: true as const, code: row.code };
   });
 
@@ -100,3 +104,11 @@ export const trackAppointment = createServerFn({ method: "GET" })
     };
   });
 
+export const getGallery = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await db.from("appointment_photos").select("path,caption,appointments!inner(status)").eq("published",true).in("appointments.status",["finalizado","entregue"]).order("created_at",{ascending:false}).limit(12);
+  if(error) throw new Error("Não foi possível carregar a galeria");
+  if(!data?.length) return [];
+  const {data:signed}=await db.storage.from("vehicle-photos").createSignedUrls(data.map(p=>p.path),3600);
+  return data.map((p,i)=>({caption:p.caption,url:signed?.[i]?.signedUrl??""})).filter(p=>p.url);
+});
