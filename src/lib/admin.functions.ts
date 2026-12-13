@@ -71,3 +71,55 @@ export const inviteAdministrator = createServerFn({ method: "POST" })
   }
   return { ok: true as const, email, invited };
  });
+
+
+export const listAdministrators = createServerFn({ method: "GET" })
+ .middleware([requireSupabaseAuth])
+ .handler(async ({ context }) => {
+  const { data: allowed, error: roleError } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+  if (roleError || !allowed) throw new Error("Acesso não autorizado.");
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: roles, error } = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "admin");
+  if (error) throw new Error("Não foi possível listar administradores.");
+  const entries = await Promise.all((roles ?? []).map(async (r) => {
+    const { data } = await supabaseAdmin.auth.admin.getUserById(r.user_id);
+    return { userId: r.user_id, email: data.user?.email ?? "E-mail não disponível", createdAt: data.user?.created_at ?? "" };
+  }));
+  return entries;
+ });
+
+export const removeAdministrator = createServerFn({ method: "POST" })
+ .middleware([requireSupabaseAuth])
+ .inputValidator((d) => z.object({ userId: z.string().uuid() }).parse(d))
+ .handler(async ({ data, context }) => {
+  const { data: allowed, error: roleError } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+  if (roleError || !allowed) throw new Error("Acesso não autorizado.");
+  if (data.userId === context.userId) throw new Error("Você não pode remover seu próprio acesso por esta tela.");
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { count, error: countError } = await supabaseAdmin.from("user_roles").select("id", { count: "exact", head: true }).eq("role", "admin");
+  if (countError) throw new Error("Não foi possível verificar os administradores.");
+  if ((count ?? 0) <= 1) throw new Error("O último administrador não pode ser removido.");
+  const { error } = await supabaseAdmin.from("user_roles").delete().eq("user_id", data.userId).eq("role", "admin");
+  if (error) throw new Error("Não foi possível revogar o acesso administrativo.");
+  return { ok: true as const };
+ });
+
+export const setPhotoPublished = createServerFn({ method: "POST" })
+ .middleware([requireSupabaseAuth])
+ .inputValidator((d) => z.object({ photoId: z.string().uuid(), published: z.boolean() }).parse(d))
+ .handler(async ({ data, context }) => {
+  const { data: allowed, error: roleError } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+  if (roleError || !allowed) throw new Error("Acesso não autorizado.");
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: photo, error: photoError } = await supabaseAdmin.from("appointment_photos").select("id,path").eq("id", data.photoId).maybeSingle();
+  if (photoError || !photo) throw new Error("Foto não encontrada.");
+  const { error: updateError } = await supabaseAdmin.from("appointment_photos").update({ published: data.published }).eq("id", data.photoId);
+  if (updateError) throw new Error("Não foi possível atualizar a publicação da foto.");
+  if (!data.published) {
+    // Removing the object invalidates already-issued signed links immediately.
+    const { error: removeError } = await supabaseAdmin.storage.from("vehicle-photos").remove([photo.path]);
+    if (removeError) throw new Error("A foto foi retirada da galeria, mas não foi possível revogar o arquivo. Tente novamente.");
+    await supabaseAdmin.from("appointment_photos").delete().eq("id", data.photoId);
+  }
+  return { ok: true as const };
+ });
