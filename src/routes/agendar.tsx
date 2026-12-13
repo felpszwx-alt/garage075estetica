@@ -39,7 +39,7 @@ const STEPS = ["Você e o veículo", "Serviços", "Adicionais", "Data e horário
 function Agendar() {
   const { data: cat } = useSuspenseQuery(catalogQuery);
   const [step, setStep] = useState(0);
-  const [f, setF] = useState({ customer_name: "", phone: "", email: "", vehicle_type: "car" as "car" | "moto", brand: "", model: "", year: "", color: "", plate: "", notes: "" });
+  const [f, setF] = useState({ customer_name: "", phone: "", email: "", vehicle_type: "car" as "car" | "moto", brand: "", model: "", year: "", color: "", plate: "", notes: "", pickup_method: "customer_dropoff" as "customer_dropoff" | "pickup", pickup_address: "" });
   const [selected, setSelected] = useState<string[]>([]);
   const [date, setDate] = useState<Date>();
   const [time, setTime] = useState<string>();
@@ -72,7 +72,7 @@ function Agendar() {
   const grouped = main.reduce<Record<string, typeof main>>((acc, s) => { (acc[s.category] ??= []).push(s); return acc; }, {});
 
   const canNext = [
-    f.customer_name.trim().length >= 2 && f.phone.replace(/\D/g, "").length >= 10 && f.phone.replace(/\D/g, "").length <= 15 && f.model.trim() && (!f.email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)),
+    f.customer_name.trim().length >= 2 && f.phone.replace(/\D/g, "").length >= 10 && f.phone.replace(/\D/g, "").length <= 15 && f.model.trim() && (!f.email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) && (f.pickup_method !== "pickup" || f.pickup_address.trim().length >= 8),
     chosen.some((s) => !s.is_addon),
     true,
     !!date && !!time,
@@ -83,7 +83,8 @@ function Agendar() {
   async function confirm() {
     if (!date || !time) return;
     setErr(undefined);
-    const parsed = bookingSchema.safeParse({ ...f, trap, date: dateStr, time, service_ids: selected });
+    const serviceNotes = [f.notes.trim(), `ENTREGA DO VEÍCULO: ${f.pickup_method === "pickup" ? "Solicitou busca do veículo" : "Cliente levará o veículo até a estética"}`, ...(f.pickup_method === "pickup" ? [`ENDEREÇO PARA BUSCA: ${f.pickup_address.trim()}`] : [])].filter(Boolean).join("\n\n");
+    const parsed = bookingSchema.safeParse({ ...f, notes: serviceNotes, trap, date: dateStr, time, service_ids: selected });
     if (!parsed.success) { setErr(parsed.error.issues[0]?.message ?? "Confira os dados"); return; }
     const r = await booking.mutateAsync({ data: parsed.data }).catch(() => ({ ok: false as const, error: "Erro de conexão" }));
     if (r.ok) setDone(r.code);
@@ -139,6 +140,24 @@ function Agendar() {
                 <Field label="Modelo" v={f.model} on={(v) => set("model", v)} />
                 <Field label="Cor" v={f.color} on={(v) => set("color", v)} />
               </div>
+              <div className="space-y-3 rounded-xl border border-border p-4">
+                <Label>Como o veículo chegará até a estética?</Label>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <button type="button" onClick={() => { setF((p) => ({ ...p, pickup_method: "customer_dropoff", pickup_address: "" })); }} className={`min-h-14 rounded-xl border px-3 py-3 text-sm font-semibold transition-all ${f.pickup_method === "customer_dropoff" ? "border-primary bg-primary/10 text-primary" : "border-border hover:border-primary/50"}`}>
+                    Vou levar o veículo até a estética
+                  </button>
+                  <button type="button" onClick={() => set("pickup_method", "pickup")} className={`min-h-14 rounded-xl border px-3 py-3 text-sm font-semibold transition-all ${f.pickup_method === "pickup" ? "border-primary bg-primary/10 text-primary" : "border-border hover:border-primary/50"}`}>
+                    Quero que busquem meu veículo
+                  </button>
+                </div>
+                {f.pickup_method === "pickup" && (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="pickup-address">Endereço para buscar o veículo</Label>
+                    <Textarea id="pickup-address" rows={3} maxLength={500} value={f.pickup_address} onChange={(e) => set("pickup_address", e.target.value)} placeholder="Rua, número, bairro, cidade e ponto de referência" />
+                    <p className="text-xs text-muted-foreground">Informe o endereço completo para a equipe localizar o veículo.</p>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
@@ -191,6 +210,7 @@ function Agendar() {
             <div className="space-y-4 text-sm">
               <Row k="Cliente" v={`${f.customer_name} · ${f.phone}`} />
               <Row k="Veículo" v={`${f.vehicle_type === "car" ? "Carro" : "Moto"} · ${f.model} · ${f.color}`} />
+              <Row k="Entrega" v={f.pickup_method === "pickup" ? `Buscar no endereço: ${f.pickup_address}` : "Cliente levará até a estética"} />
               <Row k="Data" v={`${date ? format(date, "dd/MM/yyyy (EEEE)", { locale: ptBR }) : ""} às ${time ?? ""}`} />
               <Row k="Tempo estimado" v={fmtDur(duration)} />
               <div className="border-t border-border pt-3">
