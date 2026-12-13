@@ -128,8 +128,8 @@ Obrigado pela confiança!
     entrega: f.pickup_method === "pickup" ? "A equipe deverá buscar o veículo" : "O cliente levará o veículo até a estética",
     endereco: pickupAddressLine,
   };
-  const whatsappMessage = confirmationMessage.replace(/\\{(nome|data|horario|veiculo|cor|servicos|valor|codigo|entrega|endereco)\\}/g, (_, key: string) => confirmationValues[key] ?? "");
-  const whatsappNumber = f.phone.replace(/\\D/g, "");
+  const whatsappMessage = confirmationMessage.replace(/\{(nome|data|horario|veiculo|cor|servicos|valor|codigo|entrega|endereco)\}/g, (_, key: string) => confirmationValues[key] ?? "");
+  const whatsappNumber = f.phone.replace(/\D/g, "");
   const whatsappUrl = `https://wa.me/${whatsappNumber.startsWith("55") ? whatsappNumber : `55${whatsappNumber}`}?text=${encodeURIComponent(whatsappMessage)}`;
 
   if (done) {
