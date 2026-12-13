@@ -72,7 +72,7 @@ function Agendar() {
   const grouped = main.reduce<Record<string, typeof main>>((acc, s) => { (acc[s.category] ??= []).push(s); return acc; }, {});
 
   const canNext = [
-    f.customer_name.trim().length >= 2 && f.phone.replace(/\D/g, "").length >= 10 && f.phone.replace(/\D/g, "").length <= 15 && f.brand.trim() && f.model.trim() && (!f.email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)),
+    f.customer_name.trim().length >= 2 && f.phone.replace(/\D/g, "").length >= 10 && f.phone.replace(/\D/g, "").length <= 15 && f.model.trim() && (!f.email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)),
     chosen.some((s) => !s.is_addon),
     true,
     !!date && !!time,
@@ -100,7 +100,7 @@ function Agendar() {
           <p className="mt-4 rounded-xl border border-primary bg-card py-4 break-all font-mono text-lg font-bold tracking-wide text-primary">{done}</p>
           <div className="mt-6 space-y-1 text-sm text-muted-foreground">
             <p>{date && format(date, "EEEE, dd 'de' MMMM", { locale: ptBR })} às {time}</p>
-            <p>{f.brand} {f.model} — {brl(total)}</p>
+            <p>{f.model} · {f.color} — {brl(total)}</p>
           </div>
           <Link to="/acompanhe" search={{ code: done }} className="mt-8 inline-block rounded-md bg-brand px-6 py-3 font-semibold text-primary-foreground shadow-glow transition-transform hover:scale-105">Acompanhar serviço</Link>
         </div>
@@ -135,12 +135,9 @@ function Agendar() {
                   ))}
                 </div>
               </div>
-              <div className="grid gap-4 sm:grid-cols-3">
-                <Field label="Marca" v={f.brand} on={(v) => set("brand", v)} />
+              <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Modelo" v={f.model} on={(v) => set("model", v)} />
-                <Field label="Ano" v={f.year} on={(v) => set("year", v)} />
                 <Field label="Cor" v={f.color} on={(v) => set("color", v)} />
-                <Field label="Placa" v={f.plate} on={(v) => set("plate", v.toUpperCase())} />
               </div>
             </div>
           )}
@@ -193,7 +190,7 @@ function Agendar() {
           {step === 5 && (
             <div className="space-y-4 text-sm">
               <Row k="Cliente" v={`${f.customer_name} · ${f.phone}`} />
-              <Row k="Veículo" v={`${f.vehicle_type === "car" ? "Carro" : "Moto"} · ${f.brand} ${f.model} ${f.year} · ${f.color} · ${f.plate}`} />
+              <Row k="Veículo" v={`${f.vehicle_type === "car" ? "Carro" : "Moto"} · ${f.model} · ${f.color}`} />
               <Row k="Data" v={`${date ? format(date, "dd/MM/yyyy (EEEE)", { locale: ptBR }) : ""} às ${time ?? ""}`} />
               <Row k="Tempo estimado" v={fmtDur(duration)} />
               <div className="border-t border-border pt-3">
