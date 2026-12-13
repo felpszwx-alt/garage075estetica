@@ -1,0 +1,3 @@
+create policy "admin read photos obj" on storage.objects for select to authenticated using (bucket_id = 'vehicle-photos' and (select public.has_role((select auth.uid()), 'admin')));
+create policy "admin upload photos obj" on storage.objects for insert to authenticated with check (bucket_id = 'vehicle-photos' and (select public.has_role((select auth.uid()), 'admin')));
+create policy "admin delete photos obj" on storage.objects for delete to authenticated using (bucket_id = 'vehicle-photos' and (select public.has_role((select auth.uid()), 'admin')));
