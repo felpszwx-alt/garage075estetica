@@ -85,12 +85,20 @@ export const trackAppointment = createServerFn({ method: "GET" })
       .eq("phone", onlyDigits(data.phone))
       .maybeSingle();
     if (!a) return { found: false as const };
-    let photos: { url: string; caption: string }[] = [];
-    if (a.status === "finalizado" || a.status === "entregue") {
-      const { data: ph } = await db.from("appointment_photos").select("path,caption").eq("appointment_id", a.id);
+    let photos: { url: string; downloadUrl: string; caption: string }[] = [];
+    if (a.status !== "cancelado") {
+      const { data: ph } = await db.from("appointment_photos").select("path,caption").eq("appointment_id", a.id).eq("published", true).order("created_at", { ascending: true });
       if (ph?.length) {
-        const { data: signed } = await db.storage.from("vehicle-photos").createSignedUrls(ph.map((p) => p.path), 3600);
-        photos = (signed ?? []).map((s, i) => ({ url: s.signedUrl ?? "", caption: ph[i]?.caption ?? "" })).filter((p) => p.url);
+        const storage = db.storage.from("vehicle-photos");
+        const [view, download] = await Promise.all([
+          storage.createSignedUrls(ph.map((p) => p.path), 7 * 24 * 60 * 60),
+          storage.createSignedUrls(ph.map((p) => p.path), 7 * 24 * 60 * 60, { download: true }),
+        ]);
+        photos = (view.data ?? []).map((s, i) => ({
+          url: s.signedUrl ?? "",
+          downloadUrl: download.data?.[i]?.signedUrl ?? "",
+          caption: ph[i]?.caption ?? "",
+        })).filter((p) => p.url);
       }
     }
     const { id: _id, ...pub } = a;
