@@ -48,13 +48,13 @@ function Acompanhe() {
 
   return (
     <div className="min-h-screen bg-background"><SiteHeader />
-      <div className="mx-auto max-w-3xl px-4 py-10">
-        <h1 className="text-3xl font-black"><span className="text-chrome">ACOMPANHE SEU VEÍCULO</span></h1>
-        <form className="mt-6 grid gap-3 rounded-2xl border border-border bg-card p-6 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+      <div className="mx-auto max-w-3xl px-3 py-6 sm:px-4 sm:py-10">
+        <h1 className="text-2xl font-black sm:text-3xl"><span className="text-chrome">ACOMPANHE SEU VEÍCULO</span></h1>
+        <form className="mt-5 grid gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm sm:mt-6 sm:grid-cols-[1fr_1fr_auto] sm:items-end sm:p-6"
           onSubmit={(e) => { e.preventDefault(); setQ({ code: code.trim(), phone: phone.trim() }); }}>
-          <div className="space-y-1.5"><Label htmlFor="code">Código</Label><Input id="code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="G075-XXXXXX" /></div>
-          <div className="space-y-1.5"><Label htmlFor="phone">Telefone</Label><Input id="phone" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
-          <Button type="submit" className="bg-brand text-primary-foreground"><Search /> Consultar</Button>
+          <div className="space-y-1.5"><Label htmlFor="code">Código</Label><Input className="min-h-12 text-base" id="code" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="G075-XXXXXX" /></div>
+          <div className="space-y-1.5"><Label htmlFor="phone">Telefone</Label><Input className="min-h-12 text-base" id="phone" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
+          <Button type="submit" className="min-h-12 w-full bg-brand text-primary-foreground sm:w-auto"><Search /> Consultar</Button>
         </form>
 
         {r.isLoading && <Loader2 className="mx-auto mt-10 h-6 w-6 animate-spin text-primary" />}
@@ -62,8 +62,8 @@ function Acompanhe() {
         {r.isError && <p className="mt-8 text-center text-destructive">Dados inválidos.</p>}
 
         {a && r.data?.found && (
-          <div className="mt-8 space-y-6">
-            <div className="rounded-2xl border border-border bg-card p-6">
+          <div className="mt-6 space-y-5 sm:mt-8 sm:space-y-6">
+            <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-mono text-xl font-bold text-primary">{a.code}</span>
                 <span className="rounded-full bg-brand px-3 py-1 text-sm font-semibold text-primary-foreground">{statusLabel(a.status)}</span>
@@ -81,7 +81,7 @@ function Acompanhe() {
             {a.status === "cancelado" ? (
               <p className="rounded-xl border border-destructive p-4 text-center text-destructive">Agendamento cancelado {when("cancelado") && `em ${dt(when("cancelado")!)}`}</p>
             ) : (
-              <ol className="rounded-2xl border border-border bg-card p-6">
+              <ol className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
                 {flow.map((s, i) => {
                   const done = i <= idx; const at = when(s.key);
                   return (
@@ -97,15 +97,15 @@ function Acompanhe() {
 
             {r.data.photos.length > 0 && (
               <div>
-                <h2 className="mb-3 text-xl font-bold">Fotos do seu veículo</h2>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <h2 className="mb-3 text-xl font-bold">Fotos do seu veículo</h2><p className="mb-3 text-sm text-muted-foreground">Toque em uma foto para ampliar ou use o botão para salvar no celular.</p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
                   {r.data.photos.map((p) => (
                     <figure key={p.url} className="space-y-2">
                       <a href={p.url} target="_blank" rel="noreferrer" aria-label="Abrir foto em tamanho original">
                         <img src={p.url} alt={p.caption || "Foto do veículo"} loading="lazy" className="aspect-square w-full rounded-xl object-cover" />
                       </a>
                       {p.caption && <figcaption className="text-xs text-muted-foreground">{p.caption}</figcaption>}
-                      {p.downloadUrl && <a href={p.downloadUrl} className="inline-flex rounded-md border border-border px-3 py-2 text-xs font-semibold hover:border-primary">Salvar foto</a>}
+                      {p.downloadUrl && <a href={p.downloadUrl} download className="inline-flex min-h-11 w-full items-center justify-center rounded-md border border-border px-3 py-2 text-sm font-semibold hover:border-primary sm:w-auto">Salvar foto</a>}
                     </figure>
                   ))}
                 </div>
