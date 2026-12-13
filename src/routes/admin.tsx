@@ -175,6 +175,15 @@ function Dashboard() {
   );
 }
 
+function customerCompletionWhatsApp(a: { customer_name: string; phone: string; vehicle_type: string; model: string | null; code: string }) {
+  const digits = String(a.phone ?? "").replace(/\\D/g, "");
+  const number = digits.startsWith("55") ? digits : `55${digits}`;
+  const vehicle = a.vehicle_type === "car" ? "carro" : "moto";
+  const model = a.model ? ` (${a.model})` : "";
+  const message = `Olá, ${a.customer_name}! Temos uma ótima notícia: o serviço do seu ${vehicle}${model} foi finalizado no GARAGE075. Seu veículo já está pronto para retirada. Código do agendamento: ${a.code}. Obrigado pela confiança!`;
+  return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
+}
+
 function Appointments() {
   const qc = useQueryClient();
   const { data = [], isLoading } = useAppointments();
@@ -210,7 +219,14 @@ function Appointments() {
           <div className="mt-2 flex flex-wrap gap-2">
             {a.status === "agendado" || a.status === "aguardando" ? <Button size="sm" onClick={() => setStatus.mutate({ id: a.id, status: "iniciado" })}>Iniciar</Button> : null}
             {["iniciado", "andamento", "aguardando_finalizacao"].includes(a.status) && <Button size="sm" onClick={() => setStatus.mutate({ id: a.id, status: "finalizado" })}>Finalizar</Button>}
-            {a.status === "finalizado" && <Button size="sm" variant="outline" onClick={() => setStatus.mutate({ id: a.id, status: "entregue" })}>Marcar entregue</Button>}
+            {a.status === "finalizado" && (
+              <>
+                <a href={customerCompletionWhatsApp(a)} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center justify-center rounded-md bg-[#25D366] px-3 text-sm font-semibold text-white hover:bg-[#1fb95a]">
+                  Avisar cliente no WhatsApp
+                </a>
+                <Button size="sm" variant="outline" onClick={() => setStatus.mutate({ id: a.id, status: "entregue" })}>Marcar entregue</Button>
+              </>
+            )}
           </div>
           {open === a.id && (
             <div className="mt-4 space-y-3 border-t border-border pt-4 text-sm">
