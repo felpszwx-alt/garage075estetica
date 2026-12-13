@@ -24,7 +24,7 @@ export const getPublicCatalog = createServerFn({ method: "GET" }).handler(async 
 });
 
 export const getSlots = createServerFn({ method: "GET" })
-  .inputValidator((d) => z.object({ date: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/), durationMin: z.number().int().min(1).max(1440) }).parse(d))
+  .inputValidator((d) => z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), durationMin: z.number().int().min(1).max(1440) }).parse(d))
   .handler(async ({ data }) => {
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const weekday = new Date(`${data.date}T12:00:00-03:00`).getUTCDay();
@@ -69,7 +69,7 @@ export const createBooking = createServerFn({ method: "POST" })
     if (!row) return { ok: false as const, error: "Falha ao agendar" };
     if (!data.trap) {
       const { notifyOwner } = await import("@lovable.dev/email-js");
-      await notifyOwner({ subject: "GARAGE075 — novo agendamento", text: `Novo agendamento ${row.code}\\n${data.customer_name}\\nTelefone: ${data.phone}\\nVeículo: ${data.brand} ${data.model}\\nData: ${data.date} às ${data.time}`, ...(data.email ? { replyTo: data.email } : {}) }, { apiKey: process.env["LOVABLE_API_KEY"], idempotencyKey: `booking-${row.id}` });
+      await notifyOwner({ subject: "GARAGE075 — novo agendamento", text: `Novo agendamento ${row.code}\n${data.customer_name}\nTelefone: ${data.phone}\nVeículo: ${data.brand} ${data.model}\nData: ${data.date} às ${data.time}`, ...(data.email ? { replyTo: data.email } : {}) }, { apiKey: process.env["LOVABLE_API_KEY"], idempotencyKey: `booking-${row.id}` });
     }
     return { ok: true as const, code: row.code };
   });
