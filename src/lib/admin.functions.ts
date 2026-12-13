@@ -24,15 +24,35 @@ export const inviteAdministrator = createServerFn({ method: "POST" })
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const email = data.email.toLowerCase();
-  const { data: invited, error: inviteError } = await supabaseAdmin.auth.admin.inviteUserByEmail(email);
-  if (inviteError || !invited.user) {
-    throw new Error(inviteError?.message?.includes("already") ? "Este e-mail já possui uma conta. Peça para a pessoa entrar primeiro ou use outro e-mail." : "Não foi possível enviar o convite. Confira o e-mail e tente novamente.");
+  const { data: users, error: usersError } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+  if (usersError) throw new Error("Não foi possível verificar se este e-mail já possui cadastro.");
+
+  let targetUser = users.users.find((u) => u.email?.toLowerCase() === email);
+  let invited = false;
+  if (!targetUser) {
+    const { data: invitation, error: inviteError } = await supabaseAdmin.auth.admin.inviteUserByEmail(email);
+    if (inviteError || !invitation.user) {
+      throw new Error("Não foi possível enviar o convite. Confira o e-mail e tente novamente.");
+    }
+    targetUser = invitation.user;
+    invited = true;
   }
 
-  const { error: insertError } = await supabaseAdmin.from("user_roles").insert({ user_id: invited.user.id, role: "admin" });
-  if (insertError) {
-    await supabaseAdmin.auth.admin.deleteUser(invited.user.id);
-    throw new Error("O convite não pôde ser concluído. Nenhuma permissão foi concedida.");
+  const { data: existingRole, error: existingRoleError } = await supabaseAdmin
+    .from("user_roles").select("id").eq("user_id", targetUser.id).eq("role", "admin").maybeSingle();
+  if (existingRoleError) {
+    if (invited) await supabaseAdmin.auth.admin.deleteUser(targetUser.id);
+    throw new Error("Não foi possível verificar as permissões desta conta.");
   }
-  return { ok: true as const, email };
+  if (existingRole) {
+    if (invited) await supabaseAdmin.auth.admin.deleteUser(targetUser.id);
+    throw new Error("Este usuário já é administrador.");
+  }
+
+  const { error: insertError } = await supabaseAdmin.from("user_roles").insert({ user_id: targetUser.id, role: "admin" });
+  if (insertError) {
+    if (invited) await supabaseAdmin.auth.admin.deleteUser(targetUser.id);
+    throw new Error("Não foi possível conceder acesso administrativo.");
+  }
+  return { ok: true as const, email, invited };
  });
