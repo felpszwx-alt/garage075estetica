@@ -246,7 +246,26 @@ function customerCompletionWhatsApp(a: { customer_name: string; phone: string; v
   const number = digits.startsWith("55") ? digits : `55${digits}`;
   const vehicle = a.vehicle_type === "car" ? "carro" : "moto";
   const model = a.model ? ` (${a.model})` : "";
-  const message = `Olá, ${a.customer_name}! Temos uma ótima notícia: o serviço do seu ${vehicle}${model} foi finalizado no GARAGE075. Seu veículo já está pronto para retirada. Código do agendamento: ${a.code}. Obrigado pela confiança!`;
+  const hour = new Date().getHours();
+  const greeting = hour >= 5 && hour < 12 ? "Bom dia" : hour >= 12 && hour < 18 ? "Boa tarde" : "Boa noite";
+  const trackingUrl = typeof window !== "undefined" ? `${window.location.origin}/acompanhe` : "https://garage075estetica.lovable.app/acompanhe";
+  const message = `${greeting}, ${a.customer_name}! 😊
+
+Temos uma ótima notícia: o serviço do seu ${vehicle}${model} foi finalizado no GARAGE075 e seu veículo já está pronto para retirada.
+
+📸 As fotos do serviço também serão disponibilizadas no nosso site de agendamento para você acompanhar e salvar.
+
+Para visualizar e salvar suas fotos, siga este passo a passo:
+1. Acesse: ${trackingUrl}
+2. Informe o código do agendamento: ${a.code}
+3. Digite o mesmo telefone informado no agendamento.
+4. Clique em "Consultar".
+5. Role a página até a seção "Fotos do seu veículo".
+6. Clique em "Salvar foto" abaixo da imagem desejada.
+
+As fotos aparecerão assim que forem publicadas pela nossa equipe.
+
+Obrigado pela confiança! Será um prazer atendê-lo novamente. — GARAGE075`;
   return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
 }
 
