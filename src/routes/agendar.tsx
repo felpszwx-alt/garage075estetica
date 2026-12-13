@@ -91,6 +91,47 @@ function Agendar() {
     else { setErr(r.error); if (/indispon|passado/i.test(r.error)) { setTime(undefined); setStep(3); slots.refetch(); } }
   }
 
+  const defaultConfirmationTemplate = `Olá, *{nome}*! 😊
+
+Seu agendamento na *GARAGE075 Estética Automotiva* foi confirmado com sucesso! 🚗✨
+
+Agradecemos por escolher nossos serviços. Será um prazer cuidar do seu veículo!
+
+📅 *Data:* {data}
+🕒 *Horário:* {horario}
+🚘 *Veículo:* {veiculo} – {cor}
+🧽 *Serviços:* {servicos}
+💰 *Valor total:* {valor}
+🔖 *Código do agendamento:* {codigo}
+
+📍 *Como o veículo chegará até a estética:* {entrega}
+{endereco}
+
+Pedimos que chegue no horário agendado. Caso precise alterar ou cancelar, entre em contato conosco antecipadamente.
+
+📸 Após a realização do serviço, as fotos do resultado serão disponibilizadas em nosso site para você acompanhar e salvar.
+
+Obrigado pela confiança!
+
+*GARAGE075 – Cuidado, qualidade e excelência em cada detalhe!* 🏁`;
+  const confirmationMessage = (cat.settings as { message_template?: string } | undefined)?.message_template?.trim() || defaultConfirmationTemplate;
+  const pickupAddressLine = f.pickup_method === "pickup" ? `Endereço para busca: ${f.pickup_address}` : "";
+  const confirmationValues: Record<string, string> = {
+    nome: f.customer_name,
+    data: date ? format(date, "dd/MM/yyyy", { locale: ptBR }) : "",
+    horario: time ?? "",
+    veiculo: `${f.vehicle_type === "car" ? "Carro" : "Moto"} – ${f.model}`,
+    cor: f.color || "Não informada",
+    servicos: chosen.map((item) => item.name).join(", "),
+    valor: brl(total),
+    codigo: done ?? "",
+    entrega: f.pickup_method === "pickup" ? "A equipe deverá buscar o veículo" : "O cliente levará o veículo até a estética",
+    endereco: pickupAddressLine,
+  };
+  const whatsappMessage = confirmationMessage.replace(/\\{(nome|data|horario|veiculo|cor|servicos|valor|codigo|entrega|endereco)\\}/g, (_, key: string) => confirmationValues[key] ?? "");
+  const whatsappNumber = f.phone.replace(/\\D/g, "");
+  const whatsappUrl = `https://wa.me/${whatsappNumber.startsWith("55") ? whatsappNumber : `55${whatsappNumber}`}?text=${encodeURIComponent(whatsappMessage)}`;
+
   if (done) {
     return (
       <div className="min-h-screen bg-background"><SiteHeader />
@@ -103,7 +144,8 @@ function Agendar() {
             <p>{date && format(date, "EEEE, dd 'de' MMMM", { locale: ptBR })} às {time}</p>
             <p>{f.model} · {f.color} — {brl(total)}</p>
           </div>
-          <Link to="/acompanhe" search={{ code: done }} className="mt-8 inline-block rounded-md bg-brand px-6 py-3 font-semibold text-primary-foreground shadow-glow transition-transform hover:scale-105">Acompanhar serviço</Link>
+          <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="mt-8 inline-flex w-full items-center justify-center rounded-md bg-[#25D366] px-6 py-3 font-semibold text-white shadow-sm transition-transform hover:scale-[1.02]">Enviar confirmação pelo WhatsApp</a>
+          <Link to="/acompanhe" search={{ code: done }} className="mt-3 inline-block rounded-md border border-border px-6 py-3 font-semibold transition-colors hover:bg-muted">Acompanhar serviço</Link>
         </div>
       </div>
     );
