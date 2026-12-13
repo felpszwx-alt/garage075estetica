@@ -249,7 +249,7 @@ function Photos({ appointmentId }: { appointmentId: string }) {
     setBusy(true); setPhotoError("");
     for (const f of Array.from(files)) {
       if (!f.type.startsWith("image/") || f.size > 10 * 1024 * 1024) { setPhotoError("Use imagens de até 10 MB."); continue; }
-      const path = `${appointmentId}/${Date.now()}-${f.name.replace(/[^\\w.]/g, "_")}`;
+      const path = `${appointmentId}/${Date.now()}-${f.name.replace(/[^\w.]/g, "_")}`;
       const up = await supabase.storage.from("vehicle-photos").upload(path, f);
       if (up.error) { setPhotoError("Não foi possível enviar a foto."); continue; }
       const saved = await supabase.from("appointment_photos").insert({ appointment_id: appointmentId, path, caption, published: publishForCustomer });
