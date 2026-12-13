@@ -69,7 +69,7 @@ export const createBooking = createServerFn({ method: "POST" })
     if (!row) return { ok: false as const, error: "Falha ao agendar" };
     if (!data.trap) {
       const { notifyOwner } = await import("@lovable.dev/email-js");
-      await notifyOwner({ subject: "GARAGE075 — novo agendamento", text: `Novo agendamento ${row.code}\n${data.customer_name}\nTelefone: ${data.phone}\nVeículo: ${data.brand} ${data.model}\nData: ${data.date} às ${data.time}`, ...(data.email ? { replyTo: data.email } : {}) }, { apiKey: process.env["LOVABLE_API_KEY"], idempotencyKey: `booking-${row.id}` });
+      await notifyOwner({ subject: "GARAGE075 — novo agendamento", text: `Novo agendamento ${row.code}\n${data.customer_name}\nTelefone: ${data.phone}\nVeículo: ${data.brand} ${data.model}\nData: ${data.date} às ${data.time}\nObservações e logística: ${data.notes || "Nenhuma"}`, ...(data.email ? { replyTo: data.email } : {}) }, { apiKey: process.env["LOVABLE_API_KEY"], idempotencyKey: `booking-${row.id}` });
     }
     return { ok: true as const, code: row.code };
   });
