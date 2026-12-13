@@ -1,5 +1,5 @@
 -- Tighten app settings access, role lookup, and self-discount protection.
-revoke all on table public.app_settings from anon, public;
+revoke all on table public.app_settings from anon, authenticated, public;
 grant select, update on table public.app_settings to authenticated;
 alter table public.app_settings enable row level security;
 
